@@ -1,6 +1,5 @@
 package com.example.lms.entity;
 
-import java.time.LocalDate;
 
 import jakarta.persistence.*;
 import lombok.Data;
@@ -15,7 +14,6 @@ public class Assignment {
 
     private String title;
 
-    private LocalDate deadline;
 
     @ManyToOne
     @JoinColumn(name = "course_id")

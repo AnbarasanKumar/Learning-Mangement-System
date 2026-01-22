@@ -15,6 +15,9 @@ public class Lesson {
 
     @Column(columnDefinition = "TEXT")
     private String content;
+    
+    private String videoUrl;
+    
 
     @ManyToOne
     @JoinColumn(name = "course_id")

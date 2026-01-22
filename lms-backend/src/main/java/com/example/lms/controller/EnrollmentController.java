@@ -1,46 +1,41 @@
 package com.example.lms.controller;
 
-import java.util.List;
-
-import org.springframework.security.access.prepost.PreAuthorize;
-import org.springframework.security.core.Authentication;
-import org.springframework.web.bind.annotation.*;
-import org.springframework.security.core.context.SecurityContextHolder;
-import com.example.lms.dto.EnrollmentRequest;
 import com.example.lms.entity.Enrollment;
 import com.example.lms.service.EnrollmentService;
-
+import com.example.lms.dto.*;
 import lombok.RequiredArgsConstructor;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.web.bind.annotation.*;
+
+import java.security.Principal;
+import java.util.List;
 
 @RestController
 @RequestMapping("/api/enrollments")
 @RequiredArgsConstructor
+@CrossOrigin("*")
 public class EnrollmentController {
 
-    private final EnrollmentService enrollmentService;
+    private final EnrollmentService service;
 
-    // STUDENT → ENROLL
+    // ✅ STUDENT ENROLL
     @PostMapping
     @PreAuthorize("hasRole('STUDENT')")
-    public Enrollment enroll(
-            @RequestBody EnrollmentRequest request,
-            Authentication auth
-    ) {
-        return enrollmentService.enroll(auth.getName(), request.getCourseId());
+    public Enrollment enroll(@RequestBody EnrollmentRequest request, Principal principal) {
+        return service.enroll(principal.getName(), request.getCourseId());
     }
 
-    // STUDENT → MY ENROLLMENTS
-    @GetMapping
+    // ✅ STUDENT → MY ENROLLMENTS
+    @GetMapping("/student")
     @PreAuthorize("hasRole('STUDENT')")
-    public List<Enrollment> myEnrollments(Authentication auth) {
-        return enrollmentService.studentEnrollments(auth.getName());
+    public List<Enrollment> studentEnrollments(Principal principal) {
+        return service.studentEnrollments(principal.getName());
     }
 
-    // INSTRUCTOR → STUDENT LIST
+    // ✅ INSTRUCTOR → STUDENT LIST
     @GetMapping("/instructor")
-    public List<Enrollment> getInstructorEnrollments() {
-        String email = SecurityContextHolder.getContext().getAuthentication().getName();
-        return enrollmentService.instructorEnrollments(email);
+    @PreAuthorize("hasRole('INSTRUCTOR')")
+    public List<Enrollment> instructorEnrollments(Principal principal) {
+        return service.instructorEnrollments(principal.getName());
     }
-
 }
