@@ -3,14 +3,10 @@ import { Link } from "react-router-dom";
 import api from "../api/api";
 
 export default function InstructorDashboard() {
-
   const [courses, setCourses] = useState([]);
   const [form, setForm] = useState({ title: "", description: "" });
-  const [selectedCourseId, setSelectedCourseId] = useState(null);
-  const [reload, setReload] = useState(false);
   const [loading, setLoading] = useState(true);
 
-  /* ================= LOAD COURSES ================= */
   useEffect(() => {
     fetchCourses();
   }, []);
@@ -21,107 +17,114 @@ export default function InstructorDashboard() {
       const res = await api.get("/courses/my");
       setCourses(res.data || []);
     } catch (err) {
-      console.error(err.response?.data || err.message);
+      console.error(err);
     } finally {
       setLoading(false);
     }
   };
 
-  /* ================= CREATE COURSE ================= */
   const createCourse = async (e) => {
     e.preventDefault();
+    if (!form.title || !form.description) return;
 
-    if (!form.title.trim() || !form.description.trim()) {
-      alert("Please fill all fields");
-      return;
-    }
-
-    try {
-      await api.post("/courses", form);
-      setForm({ title: "", description: "" });
-      fetchCourses();
-    } catch (err) {
-      alert("Failed to create course");
-    }
-  };
-
-  /* ================= SELECT COURSE (SAFE) ================= */
-  const toggleMCQ = (courseId) => {
-    if (!courseId) return; // 🔥 HARD STOP
-    setSelectedCourseId(prev => (prev === courseId ? null : courseId));
+    await api.post("/courses", form);
+    setForm({ title: "", description: "" });
+    fetchCourses();
   };
 
   return (
     <div className="container py-5">
+      <div className="d-flex justify-content-between align-items-center mb-4">
+        <h2 className="fw-bold text-primary">
+          <i className="bi bi-mortarboard-fill me-2"></i>
+          Instructor Dashboard Hub
+        </h2>
+      </div>
 
-      <h1 className="fw-bold text-primary mb-4">Instructor Dashboard</h1>
+      <div className="row g-4">
 
-      <div className="row">
+        {/* CREATE COURSE */}
+        <div className="col-lg-4">
+          <div className="card shadow-sm border-0">
+            <div className="card-header bg-primary text-white fw-semibold">
+              <i className="bi bi-plus-circle me-2"></i>Create Course
+            </div>
 
-        {/* ================= CREATE COURSE ================= */}
-        <div className="col-md-4">
-          <form onSubmit={createCourse} className="card p-3 shadow-sm">
-            <h5 className="mb-3">Create Course</h5>
+            <div className="card-body">
+              <form onSubmit={createCourse}>
+                <input
+                  className="form-control mb-3"
+                  placeholder="Course Title"
+                  value={form.title}
+                  onChange={e =>
+                    setForm({ ...form, title: e.target.value })
+                  }
+                />
 
-            <input
-              className="form-control mb-2"
-              placeholder="Title"
-              value={form.title}
-              onChange={e =>
-                setForm({ ...form, title: e.target.value })
-              }
-              required
-            />
+                <textarea
+                  className="form-control mb-3"
+                  placeholder="Course Description"
+                  rows="4"
+                  value={form.description}
+                  onChange={e =>
+                    setForm({ ...form, description: e.target.value })
+                  }
+                />
 
-            <textarea
-              className="form-control mb-3"
-              placeholder="Description"
-              value={form.description}
-              onChange={e =>
-                setForm({ ...form, description: e.target.value })
-              }
-              required
-            />
-
-            <button className="btn btn-primary w-100">
-              Create
-            </button>
-          </form>
+                <button className="btn btn-primary w-100">
+                  <i className="bi bi-check-circle me-1"></i>
+                  Create Course
+                </button>
+              </form>
+            </div>
+          </div>
         </div>
 
-        {/* ================= COURSE LIST ================= */}
-        <div className="col-md-8">
+        {/* COURSE LIST */}
+        <div className="col-lg-8">
 
-          {loading && <p>Loading courses...</p>}
+          {loading && (
+            <div className="text-center py-5">
+              <div className="spinner-border text-primary"></div>
+              <p className="mt-2">Loading courses...</p>
+            </div>
+          )}
 
           {!loading && courses.length === 0 && (
-            <div className="alert alert-info">
+            <div className="alert alert-info text-center">
+              <i className="bi bi-info-circle me-2"></i>
               No courses created yet
             </div>
           )}
 
           {!loading && courses.map(course => (
-            <div key={course.id} className="card mb-3 shadow-sm">
+            <div
+              key={course.id}
+              className="card mb-3 shadow-sm border-0 hover-shadow"
+            >
               <div className="card-body">
-
-                <h5>{course.title}</h5>
-                <p className="text-muted">{course.description}</p>
-
-                <div className="d-flex gap-2 mb-3">
-                  <Link
-                    to={`/instructor/courses/${course.id}/lessons`}
-                    className="btn btn-sm btn-primary"
-                  >
-                    Lessons
-                  </Link>
+                <div className="d-flex justify-content-between align-items-start">
+                  <div>
+                    <h5 className="fw-bold mb-1">{course.title}</h5>
+                    <p className="text-muted small mb-2">
+                      {course.description}
+                    </p>
+                  </div>
+                  <span className="badge bg-success">Active</span>
                 </div>
 
-
+                <Link
+                  to={`/instructor/courses/${course.id}/lessons`}
+                  className="btn btn-outline-primary btn-sm mt-2"
+                >
+                  <i className="bi bi-journal-text me-1"></i>
+                  Manage Lessons
+                </Link>
               </div>
             </div>
           ))}
-
         </div>
+
       </div>
     </div>
   );

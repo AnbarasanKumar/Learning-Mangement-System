@@ -3,18 +3,15 @@ import { useParams } from "react-router-dom";
 import api from "../api/api";
 
 export default function LessonPlayer() {
-
   const { lessonId } = useParams();
 
   const [lesson, setLesson] = useState(null);
   const [quiz, setQuiz] = useState(null);
   const [answers, setAnswers] = useState({});
   const [score, setScore] = useState(null);
-
   const [loading, setLoading] = useState(true);
   const [completed, setCompleted] = useState(false);
 
-  /* ================= LOAD LESSON ================= */
   useEffect(() => {
     loadLesson();
   }, [lessonId]);
@@ -23,140 +20,149 @@ export default function LessonPlayer() {
     try {
       const res = await api.get(`/lessons/${lessonId}`);
       setLesson(res.data);
-    } catch (err) {
+    } catch {
       alert("Unable to load lesson");
     } finally {
       setLoading(false);
     }
   };
 
-  /* ================= MARK COMPLETE ================= */
   const markComplete = async () => {
     try {
       await api.post(`/lessons/${lessonId}/complete`);
       setCompleted(true);
-      loadQuiz(); // 🔥 Load quiz only after completion
-    } catch (err) {
+      loadQuiz();
+    } catch {
       alert("Failed to mark completion");
     }
   };
 
-  /* ================= LOAD QUIZ ================= */
   const loadQuiz = async () => {
     try {
       const res = await api.get(`/quizzes/lesson/${lessonId}`);
       setQuiz(res.data);
-    } catch (err) {
-      console.log("No quiz available for this lesson");
+    } catch {
+      console.log("No quiz available");
     }
   };
 
-  /* ================= HANDLE ANSWER ================= */
   const handleChange = (qId, option) => {
-    setAnswers(prev => ({
-      ...prev,
-      [qId]: option
-    }));
+    setAnswers(prev => ({ ...prev, [qId]: option }));
   };
 
-  /* ================= SUBMIT QUIZ ================= */
   const submitQuiz = async () => {
     try {
-      const res = await api.post(`/quizzes/${quiz.id}/submit`, {
-        answers
-      });
+      const res = await api.post(`/quizzes/${quiz.id}/submit`, { answers });
       setScore(res.data.score);
-      alert("Quiz submitted successfully 🎉");
-    } catch (err) {
-      alert("Quiz submission failed ❌");
+    } catch {
+      alert("Quiz submission failed");
     }
   };
 
-  /* ================= VIDEO URL ================= */
   const getEmbedUrl = (url) => {
     if (!url) return null;
-
-    if (url.includes("youtube.com/watch")) {
+    if (url.includes("youtube.com/watch"))
       return `https://www.youtube.com/embed/${url.split("v=")[1]}`;
-    }
-    if (url.includes("youtu.be")) {
+    if (url.includes("youtu.be"))
       return `https://www.youtube.com/embed/${url.split("youtu.be/")[1]}`;
-    }
     return url;
   };
 
-  /* ================= UI ================= */
-  if (loading) return <p className="text-center mt-5">Loading lesson...</p>;
-  if (!lesson) return <p className="text-danger">Lesson not found</p>;
+  if (loading)
+    return <p className="text-center mt-5 fw-semibold">Loading lesson...</p>;
+
+  if (!lesson)
+    return <p className="text-danger text-center">Lesson not found</p>;
 
   return (
-    <div className="container mt-4">
+    <div className="container mt-4 mb-5">
+      <div className="row justify-content-center">
+        <div className="col-lg-9">
 
-      <h3 className="fw-bold mb-3">{lesson.title}</h3>
+          {/* LESSON HEADER */}
+          <div className="card shadow border-0 mb-4">
+            <div className="card-body">
+              <h3 className="fw-bold mb-1">📘 {lesson.title}</h3>
+              <p className="text-muted mb-0">{lesson.content}</p>
+            </div>
+          </div>
 
-      {/* ================= VIDEO ================= */}
-      {lesson.videoUrl && (
-        <div className="text-center mb-4">
-          <iframe
-            width="800"
-            height="450"
-            src={getEmbedUrl(lesson.videoUrl)}
-            title="Lesson Video"
-            allowFullScreen
-          />
-        </div>
-      )}
+          {/* VIDEO */}
+          {lesson.videoUrl && (
+            <div className="card shadow-sm border-0 mb-4">
+              <div className="ratio ratio-16x9">
+                <iframe
+                  src={getEmbedUrl(lesson.videoUrl)}
+                  title="Lesson Video"
+                  allowFullScreen
+                />
+              </div>
+            </div>
+          )}
 
-      <p className="text-muted">{lesson.content}</p>
+          {/* COMPLETE BUTTON */}
+          {!completed && (
+            <div className="d-grid mb-4">
+              <button
+                className="btn btn-success btn-lg"
+                onClick={markComplete}
+              >
+                ✅ Mark Lesson as Completed
+              </button>
+            </div>
+          )}
 
-      {/* ================= COMPLETE BUTTON ================= */}
-      {!completed && (
-        <button className="btn btn-success mt-3" onClick={markComplete}>
-          Mark as Completed
-        </button>
-      )}
+          {/* QUIZ SECTION */}
+          {completed && quiz && (
+            <div className="card shadow border-0">
+              <div className="card-body">
 
-      {/* ================= QUIZ SECTION ================= */}
-      {completed && quiz && (
-        <div className="card mt-4 shadow-sm">
-          <div className="card-body">
+                <h4 className="fw-bold mb-4">📝 Lesson Quiz</h4>
 
-            <h5 className="fw-bold mb-3">📝 Lesson Quiz</h5>
+                {quiz.questions.map((q, index) => (
+                  <div key={q.id} className="mb-4">
+                    <p className="fw-semibold">
+                      {index + 1}. {q.question}
+                    </p>
 
-            {quiz.questions.map((q, index) => (
-              <div key={q.id} className="mb-3">
-                <p className="fw-semibold">
-                  {index + 1}. {q.question}
-                </p>
-
-                {q.options.map(opt => (
-                  <div key={opt} className="form-check">
-                    <input
-                      type="radio"
-                      name={`q-${q.id}`}
-                      className="form-check-input"
-                      onChange={() => handleChange(q.id, opt)}
-                    />
-                    <label className="form-check-label">{opt}</label>
+                    {q.options.map(opt => (
+                      <div className="form-check ms-3 mb-1" key={opt}>
+                        <input
+                          className="form-check-input"
+                          type="radio"
+                          name={`q-${q.id}`}
+                          checked={answers[q.id] === opt}
+                          onChange={() => handleChange(q.id, opt)}
+                        />
+                        <label className="form-check-label">
+                          {opt}
+                        </label>
+                      </div>
+                    ))}
                   </div>
                 ))}
-              </div>
-            ))}
 
-            {score === null ? (
-              <button className="btn btn-primary" onClick={submitQuiz}>
-                Submit Quiz
-              </button>
-            ) : (
-              <div className="alert alert-success mt-3">
-                🎯 Your Score: <strong>{score}</strong>
-              </div>
-            )}
+                {score === null ? (
+                  <div className="d-grid">
+                    <button
+                      className="btn btn-primary btn-lg"
+                      onClick={submitQuiz}
+                    >
+                      🚀 Submit Quiz
+                    </button>
+                  </div>
+                ) : (
+                  <div className="alert alert-success text-center mt-3">
+                    🎯 Your Score: <strong>{score}</strong>
+                  </div>
+                )}
 
-          </div>
+              </div>
+            </div>
+          )}
+
         </div>
-      )}
-
+      </div>
     </div>
   );
 }

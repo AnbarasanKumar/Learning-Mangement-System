@@ -3,7 +3,6 @@ import { useParams, Link } from "react-router-dom";
 import api from "../api/api";
 
 export default function LessonList() {
-
   const { courseId } = useParams();
   const [lessons, setLessons] = useState([]);
   const [progress, setProgress] = useState([]);
@@ -17,11 +16,10 @@ export default function LessonList() {
     try {
       const lessonRes = await api.get(`/lessons/course/${courseId}`);
       const progressRes = await api.get(`/lessons/progress/${courseId}`);
-
-      setLessons(lessonRes.data);
-      setProgress(progressRes.data);
-    } catch (err) {
-      alert("Unable to load lessons ");
+      setLessons(lessonRes.data || []);
+      setProgress(progressRes.data || []);
+    } catch {
+      alert("Unable to load lessons");
     } finally {
       setLoading(false);
     }
@@ -30,58 +28,84 @@ export default function LessonList() {
   const isCompleted = (lessonId) =>
     progress.some(p => p.lesson.id === lessonId && p.completed);
 
-  if (loading) return <p className="text-center mt-5">Loading lessons...</p>;
+  if (loading) {
+    return (
+      <div className="text-center py-5">
+        <div className="spinner-border text-primary"></div>
+        <p className="mt-2">Loading lessons...</p>
+      </div>
+    );
+  }
 
   return (
-    <div className="container mt-4">
-      <h3 className="fw-bold mb-4">📘 Course Lessons</h3>
+    <div className="container py-4">
+
+      {/* HEADER */}
+      <div className="d-flex justify-content-between align-items-center mb-4">
+        <h3 className="fw-bold mb-0">
+          <i className="bi bi-journal-bookmark-fill text-primary me-2"></i>
+          Course Lessons
+        </h3>
+        <span className="badge bg-secondary">
+          {lessons.length} Lessons
+        </span>
+      </div>
 
       {lessons.length === 0 ? (
-        <p className="text-muted">No lessons available.</p>
+        <div className="alert alert-info text-center">
+          No lessons available for this course.
+        </div>
       ) : (
-        lessons.map(l => (
-          <div key={l.id} className="card mb-3 shadow-sm border-0">
-            <div className="card-body d-flex justify-content-between align-items-center">
+        lessons.map((l, index) => (
+          <div
+            key={l.id}
+            className="card mb-3 border-0 shadow-sm lesson-card"
+          >
+            <div className="card-body d-flex flex-column flex-md-row justify-content-between align-items-md-center">
 
               {/* LEFT */}
-              <div>
-                <h5 className="fw-bold mb-1">{l.title}</h5>
+              <div className="mb-3 mb-md-0">
+                <div className="d-flex align-items-center mb-1">
+                  <span className="badge bg-light text-dark me-2">
+                    Lesson {index + 1}
+                  </span>
+                  {isCompleted(l.id) ? (
+                    <span className="badge bg-success">
+                      <i className="bi bi-check-circle me-1"></i>
+                      Completed
+                    </span>
+                  ) : (
+                    <span className="badge bg-warning text-dark">
+                      <i className="bi bi-clock me-1"></i>
+                      Pending
+                    </span>
+                  )}
+                </div>
 
-                {isCompleted(l.id) ? (
-                  <span className="badge bg-success">Completed</span>
-                ) : (
-                  <span className="badge bg-warning text-dark">Pending</span>
-                )}
+                <h5 className="fw-bold mb-0">{l.title}</h5>
               </div>
 
               {/* RIGHT */}
-              <div>
-                {/* WATCH LESSON */}
+              <div className="d-flex gap-2">
                 <Link
                   to={`/lessons/${l.id}`}
-                  className="btn btn-primary btn-sm me-2"
+                  className="btn btn-outline-primary btn-sm rounded-pill"
                 >
-                  Watch Lesson
+                  <i className="bi bi-play-circle me-1"></i>
+                  Watch
                 </Link>
-                {/* QUIZ BUTTON (Student) */}
+
                 <Link
                   to={`/student/lessons/${l.id}/quiz`}
-                  className="btn btn-success btn-sm"
+                  className={`btn btn-sm rounded-pill ${
+                    isCompleted(l.id)
+                      ? "btn-success"
+                      : "btn-outline-success"
+                  }`}
                 >
-                  Attend Quiz
+                  <i className="bi bi-ui-checks me-1"></i>
+                  Quiz
                 </Link>
-
-                {/* 🔒 OPTIONAL: only after completion
-                {isCompleted(l.id) && (
-                  <Link
-                    to={`/student/lessons/${l.id}/quiz`}
-                    className="btn btn-success btn-sm"
-                  >
-                    Attend Quiz
-                  </Link>
-                )}
-                */}
-
               </div>
 
             </div>

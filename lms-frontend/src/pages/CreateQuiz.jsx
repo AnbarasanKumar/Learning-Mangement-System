@@ -3,7 +3,6 @@ import { useParams } from "react-router-dom";
 import api from "../api/api";
 
 export default function CreateQuiz() {
-
   const { lessonId } = useParams();
 
   const [quizId, setQuizId] = useState(null);
@@ -14,33 +13,26 @@ export default function CreateQuiz() {
     optionB: "",
     optionC: "",
     optionD: "",
-    correctOption: "A"
+    correctOption: "A",
   });
 
   useEffect(() => {
-    if (!lessonId) {
-      alert("Lesson ID missing");
-    }
+    if (!lessonId) alert("Lesson ID missing");
   }, [lessonId]);
 
   const createQuiz = async () => {
-    if (!title.trim()) {
-      alert("Enter quiz title");
-      return;
-    }
+    if (!title.trim()) return alert("Enter quiz title");
 
     try {
       const res = await api.post("/quizzes", {
         title,
         totalMarks: 100,
-        lesson: { id: lessonId }
+        lesson: { id: lessonId },
       });
 
       setQuizId(res.data.id);
       alert("Quiz created successfully");
-
     } catch (err) {
-      console.error(err.response?.data || err.message);
       alert("Failed to create quiz");
     }
   };
@@ -48,13 +40,8 @@ export default function CreateQuiz() {
   const addQuestion = async () => {
     if (!quizId) return alert("Create quiz first");
 
-    if (
-      !question.question.trim() ||
-      !question.optionA.trim() ||
-      !question.optionB.trim() ||
-      !question.optionC.trim() ||
-      !question.optionD.trim()
-    ) {
+    const values = Object.values(question);
+    if (values.some(v => !v.toString().trim())) {
       return alert("Fill all question fields");
     }
 
@@ -67,63 +54,127 @@ export default function CreateQuiz() {
         optionB: "",
         optionC: "",
         optionD: "",
-        correctOption: "A"
+        correctOption: "A",
       });
 
       alert("Question added");
-
     } catch (err) {
-      console.error(err.response?.data || err.message);
       alert("Failed to add question");
     }
   };
 
   return (
-    <div className="container mt-4">
-      <h3>Create Quiz</h3>
+    <div className="container mt-5">
+      <div className="row justify-content-center">
+        <div className="col-md-8">
 
-      {!quizId && (
-        <>
-          <input
-            className="form-control mb-2"
-            placeholder="Quiz Title"
-            value={title}
-            onChange={e => setTitle(e.target.value)}
-          />
-          <button className="btn btn-primary" onClick={createQuiz}>
-            Create Quiz
-          </button>
-        </>
-      )}
+          {/* MAIN CARD */}
+          <div className="card shadow-lg border-0">
+            <div className="card-header bg-primary text-white">
+              <h4 className="mb-0">📝 Create Quiz</h4>
+            </div>
 
-      {quizId && (
-        <>
-          <input className="form-control mb-2"
-            placeholder="Question"
-            value={question.question}
-            onChange={e => setQuestion({ ...question, question: e.target.value })}
-          />
+            <div className="card-body">
 
-          {["A","B","C","D"].map(opt => (
-            <input key={opt} className="form-control mb-1"
-              placeholder={`Option ${opt}`}
-              value={question[`option${opt}`]}
-              onChange={e => setQuestion({ ...question, [`option${opt}`]: e.target.value })}
-            />
-          ))}
+              {/* CREATE QUIZ */}
+              {!quizId && (
+                <>
+                  <div className="mb-3">
+                    <label className="form-label fw-semibold">
+                      Quiz Title
+                    </label>
+                    <input
+                      className="form-control"
+                      placeholder="Enter quiz title"
+                      value={title}
+                      onChange={e => setTitle(e.target.value)}
+                    />
+                  </div>
 
-          <select className="form-control mb-2"
-            value={question.correctOption}
-            onChange={e => setQuestion({ ...question, correctOption: e.target.value })}
-          >
-            <option>A</option><option>B</option><option>C</option><option>D</option>
-          </select>
+                  <button
+                    className="btn btn-primary w-100"
+                    onClick={createQuiz}
+                  >
+                    ➕ Create Quiz
+                  </button>
+                </>
+              )}
 
-          <button className="btn btn-success" onClick={addQuestion}>
-            Add Question
-          </button>
-        </>
-      )}
+              {/* ADD QUESTIONS */}
+              {quizId && (
+                <>
+                  <div className="alert alert-success text-center">
+                    Quiz Created Successfully ✅ <br />
+                    <strong>Quiz ID:</strong> {quizId}
+                  </div>
+
+                  <div className="mb-3">
+                    <label className="form-label fw-semibold">
+                      Question
+                    </label>
+                    <textarea
+                      className="form-control"
+                      rows="3"
+                      placeholder="Enter question"
+                      value={question.question}
+                      onChange={e =>
+                        setQuestion({ ...question, question: e.target.value })
+                      }
+                    />
+                  </div>
+
+                  <div className="row">
+                    {["A", "B", "C", "D"].map(opt => (
+                      <div key={opt} className="col-md-6 mb-2">
+                        <input
+                          className="form-control"
+                          placeholder={`Option ${opt}`}
+                          value={question[`option${opt}`]}
+                          onChange={e =>
+                            setQuestion({
+                              ...question,
+                              [`option${opt}`]: e.target.value,
+                            })
+                          }
+                        />
+                      </div>
+                    ))}
+                  </div>
+
+                  <div className="mb-3">
+                    <label className="form-label fw-semibold">
+                      Correct Option
+                    </label>
+                    <select
+                      className="form-select"
+                      value={question.correctOption}
+                      onChange={e =>
+                        setQuestion({
+                          ...question,
+                          correctOption: e.target.value,
+                        })
+                      }
+                    >
+                      <option value="A">Option A</option>
+                      <option value="B">Option B</option>
+                      <option value="C">Option C</option>
+                      <option value="D">Option D</option>
+                    </select>
+                  </div>
+
+                  <button
+                    className="btn btn-success w-100"
+                    onClick={addQuestion}
+                  >
+                    ➕ Add Question
+                  </button>
+                </>
+              )}
+            </div>
+          </div>
+
+        </div>
+      </div>
     </div>
   );
 }
