@@ -1,8 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import api from "../api/api";
-import AddMCQQuestion from "../components/AddMCQQuestion";
-import MCQQuestionList from "../components/MCQQuestionList";
 
 export default function InstructorDashboard() {
 
@@ -10,158 +8,120 @@ export default function InstructorDashboard() {
   const [form, setForm] = useState({ title: "", description: "" });
   const [selectedCourseId, setSelectedCourseId] = useState(null);
   const [reload, setReload] = useState(false);
+  const [loading, setLoading] = useState(true);
 
+  /* ================= LOAD COURSES ================= */
   useEffect(() => {
     fetchCourses();
   }, []);
 
   const fetchCourses = async () => {
     try {
+      setLoading(true);
       const res = await api.get("/courses/my");
-      setCourses(res.data);
+      setCourses(res.data || []);
     } catch (err) {
       console.error(err.response?.data || err.message);
+    } finally {
+      setLoading(false);
     }
   };
 
+  /* ================= CREATE COURSE ================= */
   const createCourse = async (e) => {
     e.preventDefault();
 
-    if (!form.title || !form.description) {
+    if (!form.title.trim() || !form.description.trim()) {
       alert("Please fill all fields");
       return;
     }
 
     try {
       await api.post("/courses", form);
-      alert("Course created successfully!");
       setForm({ title: "", description: "" });
       fetchCourses();
-    } catch {
+    } catch (err) {
       alert("Failed to create course");
     }
+  };
+
+  /* ================= SELECT COURSE (SAFE) ================= */
+  const toggleMCQ = (courseId) => {
+    if (!courseId) return; // 🔥 HARD STOP
+    setSelectedCourseId(prev => (prev === courseId ? null : courseId));
   };
 
   return (
     <div className="container py-5">
 
-      {/* ===== HEADER ===== */}
-      <div className="d-flex justify-content-between align-items-center mb-5 border-bottom pb-3">
-        <div>
-          <h1 className="fw-bold text-primary">Instructor Dashboard</h1>
-          <p className="text-muted mb-0">
-            Create courses, manage lessons & MCQ assessments
-          </p>
+      <h1 className="fw-bold text-primary mb-4">Instructor Dashboard</h1>
+
+      <div className="row">
+
+        {/* ================= CREATE COURSE ================= */}
+        <div className="col-md-4">
+          <form onSubmit={createCourse} className="card p-3 shadow-sm">
+            <h5 className="mb-3">Create Course</h5>
+
+            <input
+              className="form-control mb-2"
+              placeholder="Title"
+              value={form.title}
+              onChange={e =>
+                setForm({ ...form, title: e.target.value })
+              }
+              required
+            />
+
+            <textarea
+              className="form-control mb-3"
+              placeholder="Description"
+              value={form.description}
+              onChange={e =>
+                setForm({ ...form, description: e.target.value })
+              }
+              required
+            />
+
+            <button className="btn btn-primary w-100">
+              Create
+            </button>
+          </form>
         </div>
 
-        <Link
-          to="/instructor/enrollments"
-          className="btn btn-outline-primary rounded-pill px-4"
-        >
-          👥 Student Enrollments
-        </Link>
-      </div>
+        {/* ================= COURSE LIST ================= */}
+        <div className="col-md-8">
 
-      <div className="row g-4">
+          {loading && <p>Loading courses...</p>}
 
-        {/* ===== CREATE COURSE ===== */}
-        <div className="col-lg-4">
-          <div className="card shadow-sm border-0 rounded-4 sticky-top" style={{ top: "90px" }}>
-            <div className="card-body p-4">
-
-              <h5 className="fw-bold mb-4">➕ Create New Course</h5>
-
-              <form onSubmit={createCourse}>
-                <div className="mb-3">
-                  <label className="form-label small fw-semibold">Course Title</label>
-                  <input
-                    className="form-control bg-light border-0 rounded-3"
-                    value={form.title}
-                    onChange={e => setForm({ ...form, title: e.target.value })}
-                  />
-                </div>
-
-                <div className="mb-4">
-                  <label className="form-label small fw-semibold">Description</label>
-                  <textarea
-                    rows="4"
-                    className="form-control bg-light border-0 rounded-3"
-                    value={form.description}
-                    onChange={e => setForm({ ...form, description: e.target.value })}
-                  />
-                </div>
-
-                <button className="btn btn-primary w-100 fw-bold rounded-pill">
-                  Publish Course 🚀
-                </button>
-              </form>
-
+          {!loading && courses.length === 0 && (
+            <div className="alert alert-info">
+              No courses created yet
             </div>
-          </div>
-        </div>
-
-        {/* ===== COURSE LIST ===== */}
-        <div className="col-lg-8">
-
-          <h5 className="fw-bold mb-3">📚 Your Courses</h5>
-
-          {courses.length === 0 ? (
-            <div className="alert alert-info">No courses created yet</div>
-          ) : (
-            courses.map(course => (
-              <div key={course.id} className="card mb-4 shadow-sm border-0 rounded-4">
-                <div className="card-body p-4">
-
-                  {/* COURSE HEADER */}
-                  <div className="d-flex justify-content-between align-items-center mb-3">
-                    <div>
-                      <h5 className="fw-bold mb-1">{course.title}</h5>
-                      <p className="text-muted small mb-0">{course.description}</p>
-                    </div>
-
-                    <div className="d-flex gap-2">
-                      <Link
-                        to={`/instructor/courses/${course.id}/lessons`}
-                        className="btn btn-primary btn-sm rounded-pill px-3"
-                      >
-                        Lessons
-                      </Link>
-
-                      <button
-                        className="btn btn-outline-primary btn-sm rounded-pill px-3"
-                        onClick={() =>
-                          setSelectedCourseId(
-                            selectedCourseId === course.id ? null : course.id
-                          )
-                        }
-                      >
-                        {selectedCourseId === course.id ? "Hide MCQs" : "Manage MCQs"}
-                      </button>
-                    </div>
-                  </div>
-
-                  {/* MCQ MANAGEMENT */}
-                  {selectedCourseId === course.id && (
-                    <>
-                      <AddMCQQuestion
-                        courseId={course.id}
-                        onSuccess={() => setReload(!reload)}
-                      />
-
-                      <MCQQuestionList
-                        courseId={course.id}
-                        reload={reload}
-                      />
-                    </>
-                  )}
-
-                </div>
-              </div>
-            ))
           )}
 
-        </div>
+          {!loading && courses.map(course => (
+            <div key={course.id} className="card mb-3 shadow-sm">
+              <div className="card-body">
 
+                <h5>{course.title}</h5>
+                <p className="text-muted">{course.description}</p>
+
+                <div className="d-flex gap-2 mb-3">
+                  <Link
+                    to={`/instructor/courses/${course.id}/lessons`}
+                    className="btn btn-sm btn-primary"
+                  >
+                    Lessons
+                  </Link>
+                </div>
+
+
+              </div>
+            </div>
+          ))}
+
+        </div>
       </div>
     </div>
   );

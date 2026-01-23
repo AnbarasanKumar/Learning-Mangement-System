@@ -14,7 +14,7 @@ import lombok.RequiredArgsConstructor;
 @RestController
 @RequestMapping("/api/courses")
 @RequiredArgsConstructor
-@CrossOrigin(origins = "http://localhost:5173") // 🔴 IMPORTANT
+@CrossOrigin(origins = "http://localhost:5173")
 public class CourseController {
 
     private final CourseService service;

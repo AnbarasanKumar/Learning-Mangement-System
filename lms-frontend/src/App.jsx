@@ -1,6 +1,7 @@
 import { BrowserRouter, Routes, Route } from "react-router-dom";
 import ProtectedRoute from "./components/ProtectedRoute";
 
+/* Pages */
 import Auth from "./pages/Auth";
 import Courses from "./pages/Courses";
 import Enrollments from "./pages/Enrollments";
@@ -10,11 +11,14 @@ import StudentEnrollments from "./pages/StudentEnrollments";
 import StudentDashboard from "./pages/StudentDashboard";
 import Unauthorized from "./pages/Unauthorized";
 
+/* Lessons */
 import InstructorLessons from "./pages/InstructorLessons";
 import LessonPlayer from "./pages/LessonPlayer";
 import LessonList from "./pages/LessonList";
-import CourseAssignments from "./pages/CourseAssignments";
-import AssignmentQuestions from "./pages/AssignmentQuestions";
+
+/* Quiz Pages */
+import CreateQuiz from "./pages/CreateQuiz";
+import QuizPage from "./pages/QuizPage";
 
 export default function App() {
   return (
@@ -23,67 +27,54 @@ export default function App() {
 
         {/* ================= PUBLIC ================= */}
         <Route path="/" element={<Auth />} />
-
+        <Route path="/unauthorized" element={<Unauthorized />} />
 
         {/* ================= AUTHENTICATED USERS ================= */}
         <Route element={<ProtectedRoute />}>
-
           <Route path="/courses" element={<Courses />} />
           <Route path="/enrollments" element={<Enrollments />} />
 
-<Route
-  path="/assignments/:assignmentId/questions"
-  element={<AssignmentQuestions />}
-/>
-
-          {/* COURSE LESSONS */}
           <Route
             path="/courses/:courseId/lessons"
             element={<LessonList />}
           />
 
-          {/* LESSON PLAYER */}
           <Route
             path="/lessons/:lessonId"
             element={<LessonPlayer />}
           />
-
-          {/* COURSE ASSIGNMENTS (Student + Instructor) */}
-          <Route
-            path="/courses/:courseId/assignments"
-            element={<CourseAssignments />}
-          />
-
         </Route>
-
 
         {/* ================= ADMIN ================= */}
         <Route element={<ProtectedRoute allowedRoles={["ADMIN"]} />}>
           <Route path="/admin" element={<AdminDashboard />} />
         </Route>
 
-
         {/* ================= INSTRUCTOR ================= */}
         <Route element={<ProtectedRoute allowedRoles={["INSTRUCTOR"]} />}>
           <Route path="/instructor" element={<InstructorDashboard />} />
-          <Route path="/instructor/enrollments" element={<StudentEnrollments />} />
-
-          {/* MANAGE LESSONS */}
+          <Route
+            path="/instructor/enrollments"
+            element={<StudentEnrollments />}
+          />
           <Route
             path="/instructor/courses/:courseId/lessons"
             element={<InstructorLessons />}
           />
+          <Route
+            path="/instructor/lessons/:lessonId/quiz"
+            element={<CreateQuiz />}
+          />
         </Route>
-
 
         {/* ================= STUDENT ================= */}
         <Route element={<ProtectedRoute allowedRoles={["STUDENT"]} />}>
           <Route path="/student" element={<StudentDashboard />} />
+          <Route
+            path="/student/lessons/:lessonId/quiz"
+            element={<QuizPage />}
+          />
         </Route>
-
-
-        {/* ================= FALLBACK ================= */}
-        <Route path="/unauthorized" element={<Unauthorized />} />
 
       </Routes>
     </BrowserRouter>

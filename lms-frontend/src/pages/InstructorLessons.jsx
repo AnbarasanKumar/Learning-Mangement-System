@@ -1,10 +1,11 @@
 import { useEffect, useState } from "react";
-import { useParams } from "react-router-dom";
+import { useParams, useNavigate } from "react-router-dom";
 import api from "../api/api";
 
 export default function InstructorLessons() {
 
   const { courseId } = useParams();
+  const navigate = useNavigate(); 
 
   const [lessons, setLessons] = useState([]);
   const [form, setForm] = useState({
@@ -32,7 +33,6 @@ export default function InstructorLessons() {
     }
   };
 
-  // Save / Update lesson
   const saveLesson = async () => {
     if (!form.title.trim() || !form.content.trim() || !form.videoUrl.trim()) {
       alert("Please fill all fields");
@@ -41,7 +41,6 @@ export default function InstructorLessons() {
 
     try {
       if (form.id) {
-        // 🔹 UPDATE existing lesson
         await api.put(`/lessons/${form.id}`, {
           title: form.title,
           content: form.content,
@@ -50,7 +49,6 @@ export default function InstructorLessons() {
         });
         alert("Lesson updated successfully ");
       } else {
-        // 🔹 CREATE new lesson
         await api.post("/lessons", {
           title: form.title,
           content: form.content,
@@ -147,6 +145,15 @@ export default function InstructorLessons() {
               >
                 Delete
               </button>
+
+
+              <button
+                className="btn btn-success btn-sm ms-2"
+                onClick={() => navigate(`/instructor/lessons/${l.id}/quiz`)}
+              >
+                Create Quiz
+              </button>
+
             </div>
           </div>
         ))

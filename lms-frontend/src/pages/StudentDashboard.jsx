@@ -33,10 +33,10 @@ export default function StudentDashboard() {
   const enroll = async (courseId) => {
     try {
       await api.post("/enrollments", { courseId });
-      alert("🎉 Enrolled successfully!");
+      alert("Enrolled successfully!");
       loadEnrollments();
     } catch (err) {
-      alert("Enrollment failed ❌");
+      alert("Enrollment failed ");
     }
   };
 
@@ -110,12 +110,6 @@ export default function StudentDashboard() {
                       Lessons
                     </Link>
 
-                    <Link
-                      to={`/courses/${e.course.id}/assignments`}
-                      className="btn btn-outline-secondary btn-sm rounded-pill w-100"
-                    >
-                      Assignments
-                    </Link>
                   </div>
 
                 </div>

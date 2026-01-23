@@ -1,12 +1,12 @@
 package com.example.lms.entity;
 
-
 import jakarta.persistence.*;
 import lombok.Data;
 
 @Entity
 @Data
-public class Assignment {
+@Table(name = "quizzes")
+public class Quiz {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -14,9 +14,11 @@ public class Assignment {
 
     private String title;
 
+    private int totalMarks;
 
-    @ManyToOne
-    @JoinColumn(name = "course_id")
-    private Course course;
+    @OneToOne
+    @JoinColumn(name = "lesson_id")
+    private Lesson lesson;
+
 }
 

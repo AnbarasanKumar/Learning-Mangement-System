@@ -24,8 +24,15 @@ public class LessonService {
     }
 
     public Lesson save(Lesson lesson) {
+
+        Integer maxOrder = repository
+                .findMaxLessonOrderByCourseId(lesson.getCourse().getId());
+
+        lesson.setLessonOrder(maxOrder == null ? 1 : maxOrder + 1);
+
         return repository.save(lesson);
     }
+
 
     public Lesson update(Long id, Lesson lesson) {
         Lesson existing = repository.findById(id)

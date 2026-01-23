@@ -18,6 +18,8 @@ public class Lesson {
     
     private String videoUrl;
     
+    @Column(nullable = false)
+    private Integer lessonOrder;
 
     @ManyToOne
     @JoinColumn(name = "course_id")

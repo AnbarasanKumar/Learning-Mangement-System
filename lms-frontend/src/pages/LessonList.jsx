@@ -43,8 +43,10 @@ export default function LessonList() {
           <div key={l.id} className="card mb-3 shadow-sm border-0">
             <div className="card-body d-flex justify-content-between align-items-center">
 
+              {/* LEFT */}
               <div>
                 <h5 className="fw-bold mb-1">{l.title}</h5>
+
                 {isCompleted(l.id) ? (
                   <span className="badge bg-success">Completed</span>
                 ) : (
@@ -52,12 +54,35 @@ export default function LessonList() {
                 )}
               </div>
 
-              <Link
-                to={`/lessons/${l.id}`}
-                className="btn btn-primary btn-sm"
-              >
-                Watch Lesson
-              </Link>
+              {/* RIGHT */}
+              <div>
+                {/* WATCH LESSON */}
+                <Link
+                  to={`/lessons/${l.id}`}
+                  className="btn btn-primary btn-sm me-2"
+                >
+                  Watch Lesson
+                </Link>
+                {/* QUIZ BUTTON (Student) */}
+                <Link
+                  to={`/student/lessons/${l.id}/quiz`}
+                  className="btn btn-success btn-sm"
+                >
+                  Attend Quiz
+                </Link>
+
+                {/* 🔒 OPTIONAL: only after completion
+                {isCompleted(l.id) && (
+                  <Link
+                    to={`/student/lessons/${l.id}/quiz`}
+                    className="btn btn-success btn-sm"
+                  >
+                    Attend Quiz
+                  </Link>
+                )}
+                */}
+
+              </div>
 
             </div>
           </div>

@@ -5,15 +5,14 @@ import lombok.Data;
 
 @Entity
 @Data
-public class AssignmentQuestion {
+@Table(name = "quiz_questions")
+public class QuizQuestion {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
     private String question;
-
-    private Integer marks;
 
     private String optionA;
     private String optionB;
@@ -23,7 +22,8 @@ public class AssignmentQuestion {
     private String correctOption;
 
     @ManyToOne
-    @JoinColumn(name = "assignment_id")
-    private Assignment assignment;
+    @JoinColumn(name = "quiz_id")
+    private Quiz quiz;
+
 }
 
