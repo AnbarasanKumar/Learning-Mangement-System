@@ -1,6 +1,24 @@
 import { useEffect, useState } from "react";
 import { useParams } from "react-router-dom";
+import {
+  Card,
+  Typography,
+  Button,
+  Spin,
+  Space,
+  Radio,
+  Alert,
+  Divider,
+  message,
+} from "antd";
+import {
+  PlayCircleOutlined,
+  CheckCircleOutlined,
+  FileTextOutlined,
+} from "@ant-design/icons";
 import api from "../api/api";
+
+const { Title, Text, Paragraph } = Typography;
 
 export default function LessonPlayer() {
   const { lessonId } = useParams();
@@ -21,7 +39,7 @@ export default function LessonPlayer() {
       const res = await api.get(`/lessons/${lessonId}`);
       setLesson(res.data);
     } catch {
-      alert("Unable to load lesson");
+      message.error("Unable to load lesson");
     } finally {
       setLoading(false);
     }
@@ -32,8 +50,9 @@ export default function LessonPlayer() {
       await api.post(`/lessons/${lessonId}/complete`);
       setCompleted(true);
       loadQuiz();
+      message.success("Lesson marked as completed");
     } catch {
-      alert("Failed to mark completion");
+      message.error("Failed to mark completion");
     }
   };
 
@@ -42,20 +61,21 @@ export default function LessonPlayer() {
       const res = await api.get(`/quizzes/lesson/${lessonId}`);
       setQuiz(res.data);
     } catch {
-      console.log("No quiz available");
+      // quiz optional
     }
   };
 
   const handleChange = (qId, option) => {
-    setAnswers(prev => ({ ...prev, [qId]: option }));
+    setAnswers((prev) => ({ ...prev, [qId]: option }));
   };
 
   const submitQuiz = async () => {
     try {
       const res = await api.post(`/quizzes/${quiz.id}/submit`, { answers });
       setScore(res.data.score);
+      message.success("Quiz submitted successfully");
     } catch {
-      alert("Quiz submission failed");
+      message.error("Quiz submission failed");
     }
   };
 
@@ -68,101 +88,130 @@ export default function LessonPlayer() {
     return url;
   };
 
-  if (loading)
-    return <p className="text-center mt-5 fw-semibold">Loading lesson...</p>;
+  /* ================= UI ================= */
 
-  if (!lesson)
-    return <p className="text-danger text-center">Lesson not found</p>;
+  if (loading) {
+    return (
+      <div style={{ textAlign: "center", padding: 80 }}>
+        <Spin size="large" />
+        <p style={{ marginTop: 16 }}>Loading lesson...</p>
+      </div>
+    );
+  }
+
+  if (!lesson) {
+    return (
+      <Alert
+        type="error"
+        message="Lesson not found"
+        style={{ maxWidth: 600, margin: "40px auto" }}
+      />
+    );
+  }
 
   return (
-    <div className="container mt-4 mb-5">
-      <div className="row justify-content-center">
-        <div className="col-lg-9">
+    <div style={{ maxWidth: 1000, margin: "0 auto", padding: 24 }}>
+      {/* LESSON HEADER */}
+      <Card bordered={false} style={{ marginBottom: 24 }}>
+        <Space direction="vertical" size={4}>
+          <Title level={3} style={{ margin: 0 }}>
+            <FileTextOutlined /> {lesson.title}
+          </Title>
+          <Paragraph type="secondary">{lesson.content}</Paragraph>
+        </Space>
+      </Card>
 
-          {/* LESSON HEADER */}
-          <div className="card shadow border-0 mb-4">
-            <div className="card-body">
-              <h3 className="fw-bold mb-1">📘 {lesson.title}</h3>
-              <p className="text-muted mb-0">{lesson.content}</p>
-            </div>
+      {/* VIDEO */}
+      {lesson.videoUrl && (
+        <Card bordered={false} style={{ marginBottom: 24 }}>
+          <div
+            style={{
+              position: "relative",
+              paddingBottom: "56.25%",
+              height: 0,
+            }}
+          >
+            <iframe
+              src={getEmbedUrl(lesson.videoUrl)}
+              title="Lesson Video"
+              allowFullScreen
+              style={{
+                position: "absolute",
+                top: 0,
+                left: 0,
+                width: "100%",
+                height: "100%",
+                borderRadius: 8,
+              }}
+            />
           </div>
+        </Card>
+      )}
 
-          {/* VIDEO */}
-          {lesson.videoUrl && (
-            <div className="card shadow-sm border-0 mb-4">
-              <div className="ratio ratio-16x9">
-                <iframe
-                  src={getEmbedUrl(lesson.videoUrl)}
-                  title="Lesson Video"
-                  allowFullScreen
-                />
-              </div>
-            </div>
-          )}
+      {/* COMPLETE BUTTON */}
+      {!completed && (
+        <Button
+          type="primary"
+          size="large"
+          icon={<CheckCircleOutlined />}
+          block
+          onClick={markComplete}
+          style={{ marginBottom: 32 }}
+        >
+          Mark Lesson as Completed
+        </Button>
+      )}
 
-          {/* COMPLETE BUTTON */}
-          {!completed && (
-            <div className="d-grid mb-4">
-              <button
-                className="btn btn-success btn-lg"
-                onClick={markComplete}
+      {/* QUIZ */}
+      {completed && quiz && (
+        <Card bordered={false}>
+          <Title level={4}>📝 Lesson Quiz</Title>
+          <Divider />
+
+          {quiz.questions.map((q, index) => (
+            <div key={q.id} style={{ marginBottom: 24 }}>
+              <Text strong>
+                {index + 1}. {q.question}
+              </Text>
+
+              <Radio.Group
+                style={{ display: "block", marginTop: 12 }}
+                value={answers[q.id]}
+                onChange={(e) =>
+                  handleChange(q.id, e.target.value)
+                }
               >
-                ✅ Mark Lesson as Completed
-              </button>
+                <Space direction="vertical">
+                  {q.options.map((opt) => (
+                    <Radio key={opt} value={opt}>
+                      {opt}
+                    </Radio>
+                  ))}
+                </Space>
+              </Radio.Group>
             </div>
+          ))}
+
+          {score === null ? (
+            <Button
+              type="primary"
+              size="large"
+              block
+              icon={<PlayCircleOutlined />}
+              onClick={submitQuiz}
+            >
+              Submit Quiz
+            </Button>
+          ) : (
+            <Alert
+              type="success"
+              showIcon
+              message={`Your Score: ${score}`}
+              style={{ marginTop: 24, textAlign: "center" }}
+            />
           )}
-
-          {/* QUIZ SECTION */}
-          {completed && quiz && (
-            <div className="card shadow border-0">
-              <div className="card-body">
-
-                <h4 className="fw-bold mb-4">📝 Lesson Quiz</h4>
-
-                {quiz.questions.map((q, index) => (
-                  <div key={q.id} className="mb-4">
-                    <p className="fw-semibold">
-                      {index + 1}. {q.question}
-                    </p>
-
-                    {q.options.map(opt => (
-                      <div className="form-check ms-3 mb-1" key={opt}>
-                        <input
-                          className="form-check-input"
-                          type="radio"
-                          name={`q-${q.id}`}
-                          checked={answers[q.id] === opt}
-                          onChange={() => handleChange(q.id, opt)}
-                        />
-                        <label className="form-check-label">
-                          {opt}
-                        </label>
-                      </div>
-                    ))}
-                  </div>
-                ))}
-
-                {score === null ? (
-                  <div className="d-grid">
-                    <button
-                      className="btn btn-primary btn-lg"
-                      onClick={submitQuiz}
-                    >
-                      🚀 Submit Quiz
-                    </button>
-                  </div>
-                ) : (
-                  <div className="alert alert-success text-center mt-3">
-                    🎯 Your Score: <strong>{score}</strong>
-                  </div>
-                )}
-
-              </div>
-            </div>
-          )}
-
-        </div>
-      </div>
+        </Card>
+      )}
     </div>
   );
 }

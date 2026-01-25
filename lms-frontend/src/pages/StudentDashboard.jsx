@@ -1,6 +1,26 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
+import {
+  Layout,
+  Card,
+  Row,
+  Col,
+  Button,
+  Badge,
+  Spin,
+  Empty,
+  Typography,
+  Space,
+} from "antd";
+import {
+  BookOutlined,
+  ReadOutlined,
+  PlayCircleOutlined,
+} from "@ant-design/icons";
 import api from "../api/api";
+
+const { Title, Text } = Typography;
+const { Content } = Layout;
 
 export default function StudentDashboard() {
   const [courses, setCourses] = useState([]);
@@ -13,6 +33,7 @@ export default function StudentDashboard() {
     );
   }, []);
 
+  /* ================= LOAD DATA ================= */
   const loadCourses = async () => {
     const res = await api.get("/courses/approved");
     setCourses(res.data || []);
@@ -23,7 +44,9 @@ export default function StudentDashboard() {
     setEnrollments(res.data || []);
   };
 
+  /* ================= ENROLL ================= */
   const enroll = async (courseId) => {
+    if (isEnrolled(courseId)) return;
     try {
       await api.post("/enrollments", { courseId });
       loadEnrollments();
@@ -32,114 +55,103 @@ export default function StudentDashboard() {
     }
   };
 
+  /* ================= FIXED (DTO BASED) ================= */
   const isEnrolled = (courseId) =>
-    enrollments.some(e => e.course.id === courseId);
+    (enrollments || []).some((e) => e.courseId === courseId);
 
   return (
-    <div className="container py-5">
+    <Layout style={{ background: "#fff" }}>
+      <Content style={{ padding: "40px" }}>
 
-      {/* HEADER */}
-      <div className="mb-5">
-        <h2 className="fw-bold mb-1">
-          <i className="bi bi-book-half text-primary me-2"></i>
-          Student Dashboard
-        </h2>
-        <p className="text-muted">
-          Explore courses and continue your learning journey
-        </p>
-      </div>
+        {/* HEADER */}
+        <Space orientation="vertical" size={0} style={{ marginBottom: 40 }}>
+          <Title level={2}>
+            <BookOutlined style={{ color: "#1677ff", marginRight: 8 }} />
+            Student Dashboard
+          </Title>
+          <Text type="secondary">
+            Explore courses and continue your learning journey
+          </Text>
+        </Space>
 
-      {/* AVAILABLE COURSES */}
-      <div className="d-flex align-items-center mb-3">
-        <h4 className="fw-bold me-2">
-          <i className="bi bi-mortarboard-fill me-1"></i>
-          Available Courses
-        </h4>
-        <span className="badge bg-primary">{courses.length}</span>
-      </div>
+        {/* AVAILABLE COURSES */}
+        <Space align="center" style={{ marginBottom: 20 }}>
+          <Title level={4} style={{ margin: 0 }}>
+            <ReadOutlined /> Available Courses
+          </Title>
+          <Badge count={courses.length} />
+        </Space>
 
-      {loading && (
-        <div className="text-center py-5">
-          <div className="spinner-border text-primary"></div>
-          <p className="mt-2">Loading courses...</p>
-        </div>
-      )}
-
-      {!loading && courses.length === 0 && (
-        <div className="alert alert-info text-center">
-          No approved courses available
-        </div>
-      )}
-
-      <div className="row g-4">
-        {!loading && courses.map(c => (
-          <div key={c.id} className="col-md-4">
-            <div className="card h-100 border-0 shadow-sm course-card">
-              <div className="card-body d-flex flex-column p-4">
-                <div className="mb-2 text-primary">
-                  <i className="bi bi-journal-text fs-3"></i>
-                </div>
-
-                <h5 className="fw-bold">{c.title}</h5>
-                <p className="text-muted small flex-grow-1">
-                  Learn from expert instructors at your own pace.
-                </p>
-
-                <button
-                  className={`btn btn-sm rounded-pill fw-semibold mt-3 ${
-                    isEnrolled(c.id)
-                      ? "btn-outline-secondary"
-                      : "btn-success"
-                  }`}
-                  disabled={isEnrolled(c.id)}
-                  onClick={() => enroll(c.id)}
-                >
-                  {isEnrolled(c.id) ? "Enrolled" : "Enroll Now"}
-                </button>
-              </div>
-            </div>
+        {loading ? (
+          <div style={{ textAlign: "center", padding: 50 }}>
+            <Spin size="large" />
           </div>
-        ))}
-      </div>
+        ) : courses.length === 0 ? (
+          <Empty description="No approved courses available" />
+        ) : (
+          <Row gutter={[24, 24]}>
+            {courses.map((c) => (
+              <Col xs={24} md={12} lg={8} key={c.id}>
+                <Card
+                  hoverable
+                  style={{ height: "100%" }}
+                  actions={[
+                    <Button
+                      type={isEnrolled(c.id) ? "default" : "primary"}
+                      disabled={isEnrolled(c.id)}
+                      onClick={() => enroll(c.id)}
+                    >
+                      {isEnrolled(c.id) ? "Enrolled" : "Enroll Now"}
+                    </Button>,
+                  ]}
+                >
+                  <Title level={5}>{c.title}</Title>
+                  <Text type="secondary">
+                    Learn from expert instructors at your own pace.
+                  </Text>
+                </Card>
+              </Col>
+            ))}
+          </Row>
+        )}
 
-      <hr className="my-5" />
+        {/* MY ENROLLED COURSES */}
+        <div style={{ marginTop: 50 }}>
+          <Space align="center" style={{ marginBottom: 20 }}>
+            <Title level={4} style={{ margin: 0 }}>
+              <PlayCircleOutlined /> My Enrolled Courses
+            </Title>
+            <Badge count={enrollments.length} color="green" />
+          </Space>
 
-      {/* MY COURSES */}
-      <div className="d-flex align-items-center mb-3">
-        <h4 className="fw-bold me-2">
-          <i className="bi bi-play-circle-fill me-1"></i>
-          My Enrolled Courses
-        </h4>
-        <span className="badge bg-success">{enrollments.length}</span>
-      </div>
+          {enrollments.length === 0 ? (
+            <Empty description="You haven’t enrolled in any courses yet." />
+          ) : (
+            <Row gutter={[24, 24]}>
+              {enrollments.map((e) => (
+                <Col xs={24} md={12} lg={8} key={e.id}>
+                  <Card hoverable>
+                    <Title level={5}>{e.courseTitle}</Title>
 
-      {enrollments.length === 0 ? (
-        <div className="alert alert-warning text-center">
-          You haven’t enrolled in any courses yet.
+                    <Text type="secondary">
+                      Continue learning and track your progress.
+                    </Text>
+
+                    <div style={{ marginTop: 16 }}>
+                      <Link to={`/courses/${e.courseId}/lessons`}>
+                        <Button type="primary" block>
+                          Go to Lessons
+                        </Button>
+                      </Link>
+                    </div>
+                  </Card>
+                </Col>
+              ))}
+            </Row>
+          )}
         </div>
-      ) : (
-        <div className="row g-4">
-          {enrollments.map(e => (
-            <div key={e.id} className="col-md-4">
-              <div className="card h-100 border-0 shadow-sm">
-                <div className="card-body d-flex flex-column p-4">
-                  <h5 className="fw-bold">{e.course.title}</h5>
-                  <p className="text-muted small flex-grow-1">
-                    Continue learning and track your progress.
-                  </p>
 
-                  <Link
-                    to={`/courses/${e.course.id}/lessons`}
-                    className="btn btn-primary btn-sm rounded-pill fw-semibold"
-                  >
-                    Go to Lessons
-                  </Link>
-                </div>
-              </div>
-            </div>
-          ))}
-        </div>
-      )}
-    </div>
+      </Content>
+    </Layout>
   );
 }

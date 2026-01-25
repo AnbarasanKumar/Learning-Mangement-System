@@ -1,9 +1,14 @@
 package com.example.lms.controller;
 
+import com.example.lms.dto.QuizScoreResponseDTO;
 import com.example.lms.entity.*;
 import com.example.lms.repository.*;
+import com.example.lms.security.CustomUserDetails;
 import com.example.lms.service.*;
+
 import lombok.RequiredArgsConstructor;
+
+import org.modelmapper.ModelMapper;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
@@ -18,6 +23,8 @@ public class QuizController {
 
     private final QuizService quizService;
     private final QuizRepository quizRepository;
+    private final QuizAttemptRepository attemptRepository;
+    private final ModelMapper modelMapper;
 
     /* ================= INSTRUCTOR ================= */
 
@@ -43,11 +50,7 @@ public class QuizController {
     @PreAuthorize("hasRole('STUDENT')")
     @GetMapping("/lesson/{lessonId}")
     public Quiz getQuiz(@PathVariable Long lessonId) {
-        Quiz quiz = quizService.getQuizByLesson(lessonId);
-        if (quiz == null) {
-            throw new RuntimeException("Quiz not available");
-        }
-        return quiz;
+        return quizService.getQuizByLesson(lessonId);
     }
 
     @PreAuthorize("hasRole('STUDENT')")
@@ -61,9 +64,41 @@ public class QuizController {
     public QuizAttempt submitQuiz(
             @PathVariable Long quizId,
             @RequestParam int score,
-            @AuthenticationPrincipal User student
+            @AuthenticationPrincipal CustomUserDetails userDetails
     ) {
         Quiz quiz = quizRepository.findById(quizId).orElseThrow();
-        return quizService.submitQuiz(student, quiz, score);
+        return quizService.submitQuiz(
+                userDetails.getUser(),
+                quiz,
+                score
+        );
+    }
+
+    /* ===== POPUP SCORE API (WITH MODEL MAPPER) ===== */
+
+    @PreAuthorize("hasRole('STUDENT')")
+    @GetMapping("/{quizId}/my-score")
+    public QuizScoreResponseDTO getMyScore(
+            @PathVariable Long quizId,
+            @AuthenticationPrincipal CustomUserDetails userDetails
+    ) {
+        Quiz quiz = quizRepository.findById(quizId).orElseThrow();
+
+        QuizAttempt attempt = attemptRepository
+                .findByStudentAndQuiz(userDetails.getUser(), quiz)
+                .orElseThrow(() -> new RuntimeException("Quiz not attempted"));
+
+        QuizScoreResponseDTO dto = modelMapper.map(
+                attempt, QuizScoreResponseDTO.class
+        );
+
+        dto.setQuizId(quiz.getId());
+        dto.setQuizTitle(quiz.getTitle());
+        dto.setTotalMarks(quiz.getTotalMarks());
+
+        // ✅ Console log (as you asked earlier)
+        System.out.println("Quiz Score: " + dto.getScore());
+
+        return dto;
     }
 }

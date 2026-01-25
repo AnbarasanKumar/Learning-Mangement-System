@@ -1,13 +1,10 @@
 package com.example.lms.controller;
 
-import com.example.lms.entity.Lesson;
-import com.example.lms.entity.LessonProgress;
-import com.example.lms.entity.User;
+import com.example.lms.dto.LessonDTO;
+import com.example.lms.dto.LessonProgressDTO;
+import com.example.lms.entity.*;
+import com.example.lms.repository.*;
 import com.example.lms.service.LessonService;
-import com.example.lms.repository.EnrollmentRepository;
-import com.example.lms.repository.LessonProgressRepository;
-import com.example.lms.repository.UserRepository;
-
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
@@ -15,96 +12,94 @@ import org.springframework.web.bind.annotation.*;
 import java.security.Principal;
 import java.util.List;
 
-@CrossOrigin(origins = "*")
 @RestController
 @RequestMapping("/api/lessons")
 @RequiredArgsConstructor
+@CrossOrigin("*")
 public class LessonController {
 
     private final LessonService service;
     private final EnrollmentRepository enrollmentRepo;
-    private final LessonProgressRepository progressRepo;
     private final UserRepository userRepo;
+    private final LessonRepository lessonRepo;
 
-    // 1) Get lessons by course
+    /* ================= GET LESSONS ================= */
+
     @GetMapping("/course/{courseId}")
     @PreAuthorize("hasAnyRole('ADMIN','INSTRUCTOR','STUDENT')")
-    public List<Lesson> byCourse(@PathVariable Long courseId, Principal principal) {
+    public List<LessonDTO> byCourse(@PathVariable Long courseId, Principal principal) {
 
-        String email = principal.getName();
-        User user = userRepo.findByEmail(email).orElseThrow();
+        User user = userRepo.findByEmail(principal.getName()).orElseThrow();
 
-        boolean enrolled = enrollmentRepo.existsByStudent_EmailAndCourse_Id(email, courseId);
+        boolean enrolled =
+                enrollmentRepo.existsByStudent_EmailAndCourse_Id(
+                        principal.getName(), courseId);
 
-        if (!enrolled && user.getRole().name().equals("STUDENT")) {
-            throw new RuntimeException("You are not enrolled in this course");
+        if (user.getRole().name().equals("STUDENT") && !enrolled) {
+            throw new RuntimeException("Not enrolled");
         }
 
         return service.getByCourse(courseId);
     }
 
-    // 2) Get lesson by id
     @GetMapping("/{lessonId}")
     @PreAuthorize("hasAnyRole('ADMIN','INSTRUCTOR','STUDENT')")
-    public Lesson getLessonById(@PathVariable Long lessonId, Principal principal) {
+    public LessonDTO getLesson(@PathVariable Long lessonId, Principal principal) {
 
-        String email = principal.getName();
-        User user = userRepo.findByEmail(email).orElseThrow();
+        Lesson lesson = lessonRepo.findById(lessonId)
+                .orElseThrow(() -> new RuntimeException("Lesson not found"));
 
-        Lesson lesson = service.getById(lessonId);
+        User user = userRepo.findByEmail(principal.getName()).orElseThrow();
 
         if (user.getRole().name().equals("STUDENT")) {
-            boolean enrolled = enrollmentRepo.existsByStudent_EmailAndCourse_Id(
-                    email,
-                    lesson.getCourse().getId()
-            );
+            boolean enrolled =
+                    enrollmentRepo.existsByStudent_EmailAndCourse_Id(
+                            principal.getName(), lesson.getCourse().getId());
 
             if (!enrolled) {
-                throw new RuntimeException("You are not enrolled in this course");
+                throw new RuntimeException("Not enrolled");
             }
         }
 
-        return lesson;
+        return service.getById(lessonId);
     }
 
-    // 3) Update lesson (PUT)
-    @PutMapping("/{id}")
-    @PreAuthorize("hasRole('INSTRUCTOR')")
-    public Lesson update(@PathVariable Long id, @RequestBody Lesson lesson) {
-        return service.update(id, lesson);
-    }
+    /* ================= CRUD ================= */
 
-    // 4) Create lesson (POST)
     @PostMapping
     @PreAuthorize("hasRole('INSTRUCTOR')")
-    public Lesson create(@RequestBody Lesson lesson) {
+    public LessonDTO create(@RequestBody Lesson lesson) {
         return service.save(lesson);
     }
 
-    // 5) Delete lesson
+    @PutMapping("/{id}")
+    @PreAuthorize("hasRole('INSTRUCTOR')")
+    public LessonDTO update(@PathVariable Long id, @RequestBody Lesson lesson) {
+        return service.update(id, lesson);
+    }
+
     @DeleteMapping("/{id}")
     @PreAuthorize("hasRole('INSTRUCTOR')")
     public void delete(@PathVariable Long id) {
         service.delete(id);
     }
 
-    // 6) Mark completed
+    /* ================= PROGRESS ================= */
+
     @PostMapping("/{lessonId}/complete")
     @PreAuthorize("hasRole('STUDENT')")
-    public void markCompleted(@PathVariable Long lessonId, Principal principal) {
-
+    public void complete(@PathVariable Long lessonId, Principal principal) {
         User student = userRepo.findByEmail(principal.getName()).orElseThrow();
-        Lesson lesson = service.getById(lessonId);
-
+        Lesson lesson = lessonRepo.findById(lessonId).orElseThrow();
         service.markLessonCompleted(lesson, student);
     }
 
-
-    // 7) Get progress
     @GetMapping("/progress/{courseId}")
     @PreAuthorize("hasRole('STUDENT')")
-    public List<LessonProgress> getProgress(@PathVariable Long courseId, Principal principal) {
+    public List<LessonProgressDTO> progress(
+            @PathVariable Long courseId, Principal principal) {
+
         User student = userRepo.findByEmail(principal.getName()).orElseThrow();
-        return progressRepo.findByStudentAndLesson_Course_Id(student, courseId);
+        return service.getProgress(student, courseId);
     }
 }

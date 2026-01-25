@@ -1,44 +1,111 @@
 import { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
+import { useParams, Link } from "react-router-dom";
+import {
+  Layout,
+  Card,
+  List,
+  Spin,
+  Empty,
+  Typography,
+  Space,
+  Button,
+} from "antd";
+import {
+  BookOutlined,
+  PlayCircleOutlined,
+} from "@ant-design/icons";
 import api from "../api/api";
 
-export default function Courses() {
-  const [courses, setCourses] = useState([]);
+const { Title, Text, Paragraph } = Typography;
+const { Content } = Layout;
+
+export default function CourseLessons() {
+  const { courseId } = useParams();
+  const [lessons, setLessons] = useState([]);
+  const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    api.get("/courses").then(res => setCourses(res.data));
+    loadLessons();
   }, []);
 
+  const loadLessons = async () => {
+    try {
+      const res = await api.get(`/lessons/course/${courseId}`);
+      setLessons(res.data || []);
+    } catch (err) {
+      console.error(err);
+    } finally {
+      setLoading(false);
+    }
+  };
+
   return (
-    <div className="container mt-4">
-      <h3 className="mb-3">Courses</h3>
+    <Layout style={{ background: "#fff" }}>
+      <Content style={{ padding: "40px" }}>
 
-      <table className="table table-bordered table-hover">
-        <thead className="table-light">
-          <tr>
-            <th>Title</th>
-            <th>Description</th>
-            <th>Lessons</th>
-          </tr>
-        </thead>
+        {/* HEADER */}
+        <Space direction="vertical" size={0} style={{ marginBottom: 30 }}>
+          <Title level={3}>
+            <BookOutlined style={{ color: "#1677ff", marginRight: 8 }} />
+            Course Lessons
+          </Title>
+          <Text type="secondary">
+            Select a lesson to start learning
+          </Text>
+        </Space>
 
-        <tbody>
-          {courses.map(course => (
-            <tr key={course.id}>
-              <td>{course.title}</td>
-              <td>{course.description}</td>
-              <td>
-                <Link
-                  to={`/courses/${course.id}/lessons`}
-                  className="btn btn-info btn-sm"
+        {/* LOADING */}
+        {loading && (
+          <div style={{ textAlign: "center", padding: 60 }}>
+            <Spin size="large" />
+          </div>
+        )}
+
+        {/* EMPTY */}
+        {!loading && lessons.length === 0 && (
+          <Empty description="No lessons available for this course" />
+        )}
+
+        {/* LESSON LIST */}
+        {!loading && lessons.length > 0 && (
+          <List
+            grid={{ gutter: 24, xs: 1, sm: 1, md: 2 }}
+            dataSource={lessons}
+            renderItem={(l, index) => (
+              <List.Item>
+                <Card
+                  hoverable
+                  title={
+                    <Space>
+                      <PlayCircleOutlined style={{ color: "#52c41a" }} />
+                      <span>
+                        Lesson {index + 1}: {l.title}
+                      </span>
+                    </Space>
+                  }
                 >
-                  View Lessons
-                </Link>
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
+                  <Paragraph
+                    ellipsis={{ rows: 3 }}
+                    type="secondary"
+                  >
+                    {l.content}
+                  </Paragraph>
+
+                  {/* OPTIONAL ACTIONS */}
+                  <div style={{ marginTop: 16 }}>
+                    <Link to={`/lessons/${l.id}`}>
+                      <Button type="primary" block>
+                        Watch Lesson
+                      </Button>
+                    </Link>
+                  </div>
+                </Card>
+              </List.Item>
+            )}
+          />
+        )}
+
+      </Content>
+    </Layout>
   );
 }

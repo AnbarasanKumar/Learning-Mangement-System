@@ -1,198 +1,223 @@
 import { useEffect, useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
+import {
+  Card,
+  Row,
+  Col,
+  Form,
+  Input,
+  Button,
+  Typography,
+  Spin,
+  Empty,
+  Space,
+  message,
+  Tag,
+} from "antd";
+import {
+  SaveOutlined,
+  EditOutlined,
+  DeleteOutlined,
+  PlayCircleOutlined,
+  PlusOutlined,
+  FormOutlined,
+  CheckSquareOutlined,
+} from "@ant-design/icons";
 import api from "../api/api";
+
+const { Title, Text } = Typography;
+const { TextArea } = Input;
 
 export default function InstructorLessons() {
   const { courseId } = useParams();
   const navigate = useNavigate();
 
   const [lessons, setLessons] = useState([]);
-  const [form, setForm] = useState({
-    id: null,
-    title: "",
-    content: "",
-    videoUrl: ""
-  });
   const [loading, setLoading] = useState(true);
+  const [editingId, setEditingId] = useState(null);
+  const [form] = Form.useForm();
 
   useEffect(() => {
     loadLessons();
   }, [courseId]);
 
   const loadLessons = async () => {
-    setLoading(true);
-    const res = await api.get(`/lessons/course/${courseId}`);
-    setLessons(res.data || []);
-    setLoading(false);
+    try {
+      setLoading(true);
+      const res = await api.get(`/lessons/course/${courseId}`);
+      setLessons(res.data || []);
+    } catch {
+      message.error("Failed to load lessons");
+    } finally {
+      setLoading(false);
+    }
   };
 
-  const saveLesson = async () => {
-    if (!form.title || !form.content || !form.videoUrl) return;
-
+  const saveLesson = async (values) => {
     const payload = {
-      title: form.title,
-      content: form.content,
-      videoUrl: form.videoUrl,
-      course: { id: courseId }
+      ...values,
+      course: { id: courseId },
     };
 
-    form.id
-      ? await api.put(`/lessons/${form.id}`, payload)
-      : await api.post("/lessons", payload);
+    try {
+      editingId
+        ? await api.put(`/lessons/${editingId}`, payload)
+        : await api.post("/lessons", payload);
 
-    setForm({ id: null, title: "", content: "", videoUrl: "" });
-    loadLessons();
+      message.success(
+        editingId ? "Lesson updated successfully" : "Lesson created successfully"
+      );
+
+      form.resetFields();
+      setEditingId(null);
+      loadLessons();
+    } catch {
+      message.error("Failed to save lesson");
+    }
   };
 
-  const editLesson = (l) => setForm(l);
+  const editLesson = (lesson) => {
+    setEditingId(lesson.id);
+    form.setFieldsValue({
+      title: lesson.title,
+      content: lesson.content,
+      videoUrl: lesson.videoUrl,
+    });
+  };
 
   const deleteLesson = async (id) => {
-    if (!window.confirm("Delete this lesson?")) return;
-    await api.delete(`/lessons/${id}`);
-    loadLessons();
+    try {
+      await api.delete(`/lessons/${id}`);
+      message.success("Lesson deleted");
+      loadLessons();
+    } catch {
+      message.error("Failed to delete lesson");
+    }
   };
 
   if (loading) {
     return (
-      <div className="text-center py-5">
-        <div className="spinner-border text-primary"></div>
-        <p className="mt-2">Loading lessons...</p>
+      <div style={{ textAlign: "center", padding: 80 }}>
+        <Spin size="large" />
+        <p style={{ marginTop: 12 }}>Loading lessons...</p>
       </div>
     );
   }
 
   return (
-    <div className="container py-5">
-
+    <div style={{ padding: 24 }}>
       {/* HEADER */}
-      <div className="mb-4">
-        <h2 className="fw-bold">
-          <i className="bi bi-easel-fill text-primary me-2"></i>
-          Course Lesson Management
-        </h2>
-        <p className="text-muted mb-0">
-          Create, edit and manage lessons for your course
-        </p>
-      </div>
+      <Title level={3}>
+        <FormOutlined style={{ color: "#1677ff", marginRight: 8 }} />
+        Course Lesson Management
+      </Title>
+      <Text type="secondary">
+        Create, edit and manage lessons for your course
+      </Text>
 
-      <div className="row g-4">
-
+      <Row gutter={24} style={{ marginTop: 24 }}>
         {/* FORM */}
-        <div className="col-lg-4">
-          <div className="card border-0 shadow-lg rounded-4">
-            <div className="card-header bg-primary text-white fw-semibold rounded-top-4">
-              {form.id ? "Edit Lesson" : "Add New Lesson"}
-            </div>
-
-            <div className="card-body p-4">
-              <input
-                className="form-control mb-3"
-                placeholder="Lesson Title"
-                value={form.title}
-                onChange={e => setForm({ ...form, title: e.target.value })}
-              />
-
-              <textarea
-                className="form-control mb-3"
-                rows="4"
-                placeholder="Lesson Content"
-                value={form.content}
-                onChange={e => setForm({ ...form, content: e.target.value })}
-              />
-
-              <input
-                className="form-control mb-4"
-                placeholder="Video URL"
-                value={form.videoUrl}
-                onChange={e => setForm({ ...form, videoUrl: e.target.value })}
-              />
-
-              <button
-                className={`btn w-100 rounded-pill fw-semibold ${
-                  form.id ? "btn-warning" : "btn-primary"
-                }`}
-                onClick={saveLesson}
-              >
-                <i className="bi bi-save me-1"></i>
-                {form.id ? "Update Lesson" : "Create Lesson"}
-              </button>
-
-              {form.id && (
-                <button
-                  className="btn btn-outline-secondary w-100 mt-2 rounded-pill"
-                  onClick={() =>
-                    setForm({ id: null, title: "", content: "", videoUrl: "" })
-                  }
+        <Col lg={8}>
+          <Card
+            title={editingId ? "Edit Lesson" : "Add New Lesson"}
+            extra={
+              editingId && (
+                <Button
+                  type="link"
+                  onClick={() => {
+                    form.resetFields();
+                    setEditingId(null);
+                  }}
                 >
-                  Cancel Edit
-                </button>
-              )}
-            </div>
-          </div>
-        </div>
+                  Cancel
+                </Button>
+              )
+            }
+          >
+            <Form form={form} layout="vertical" onFinish={saveLesson}>
+              <Form.Item
+                name="title"
+                label="Lesson Title"
+                rules={[{ required: true, message: "Enter lesson title" }]}
+              >
+                <Input placeholder="Lesson Title" />
+              </Form.Item>
+
+              <Form.Item
+                name="content"
+                label="Lesson Content"
+                rules={[{ required: true, message: "Enter lesson content" }]}
+              >
+                <TextArea rows={4} placeholder="Lesson Content" />
+              </Form.Item>
+
+              <Form.Item
+                name="videoUrl"
+                label="Video URL"
+                rules={[{ required: true, message: "Enter video URL" }]}
+              >
+                <Input placeholder="Video URL" />
+              </Form.Item>
+
+              <Button
+                type={editingId ? "default" : "primary"}
+                htmlType="submit"
+                block
+                icon={<SaveOutlined />}
+              >
+                {editingId ? "Update Lesson" : "Create Lesson"}
+              </Button>
+            </Form>
+          </Card>
+        </Col>
 
         {/* LESSON LIST */}
-        <div className="col-lg-8">
+        <Col lg={16}>
           {lessons.length === 0 ? (
-            <div className="alert alert-info text-center rounded-4">
-              No lessons added yet
-            </div>
+            <Empty description="No lessons added yet" />
           ) : (
-            lessons.map((l, index) => (
-              <div
-                key={l.id}
-                className="card border-0 shadow-sm mb-3 rounded-4 lesson-card"
+            lessons.map((lesson, index) => (
+              <Card
+                key={lesson.id}
+                style={{ marginBottom: 16 }}
+                title={
+                  <>
+                    <Tag color="blue">Lesson {index + 1}</Tag>
+                    {lesson.title}
+                  </>
+                }
+                extra={
+                  <Space>
+                    <Button
+                      icon={<EditOutlined />}
+                      onClick={() => editLesson(lesson)}
+                    />
+                    <Button
+                      danger
+                      icon={<DeleteOutlined />}
+                      onClick={() => deleteLesson(lesson.id)}
+                    />
+                    <Button
+                      type="primary"
+                      icon={<CheckSquareOutlined />}
+                      onClick={() =>
+                        navigate(`/instructor/lessons/${lesson.id}/quiz`)
+                      }
+                    />
+                  </Space>
+                }
               >
-                <div className="card-body p-4">
-                  <div className="d-flex justify-content-between align-items-start">
+                <Text type="secondary">{lesson.content}</Text>
 
-                    <div>
-                      <span className="badge bg-light text-dark mb-2">
-                        Lesson {index + 1}
-                      </span>
-                      <h5 className="fw-bold mb-1">{l.title}</h5>
-                      <p className="text-muted small mb-2">
-                        {l.content}
-                      </p>
-                      <small className="text-muted">
-                        <i className="bi bi-play-circle me-1"></i>
-                        {l.videoUrl}
-                      </small>
-                    </div>
-
-                    <div className="btn-group">
-                      <button
-                        className="btn btn-outline-warning btn-sm"
-                        onClick={() => editLesson(l)}
-                      >
-                        <i className="bi bi-pencil"></i>
-                      </button>
-
-                      <button
-                        className="btn btn-outline-danger btn-sm"
-                        onClick={() => deleteLesson(l.id)}
-                      >
-                        <i className="bi bi-trash"></i>
-                      </button>
-
-                      <button
-                        className="btn btn-outline-success btn-sm"
-                        onClick={() =>
-                          navigate(`/instructor/lessons/${l.id}/quiz`)
-                        }
-                      >
-                        <i className="bi bi-ui-checks"></i>
-                      </button>
-                    </div>
-
-                  </div>
+                <div style={{ marginTop: 12 }}>
+                  <PlayCircleOutlined />{" "}
+                  <Text type="secondary">{lesson.videoUrl}</Text>
                 </div>
-              </div>
+              </Card>
             ))
           )}
-        </div>
-
-      </div>
+        </Col>
+      </Row>
     </div>
   );
 }

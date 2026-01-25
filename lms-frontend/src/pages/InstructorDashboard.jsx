@@ -1,217 +1,214 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
+import {
+  Card,
+  Row,
+  Col,
+  Typography,
+  Form,
+  Input,
+  Button,
+  Table,
+  Progress,
+  Tag,
+  Spin,
+  message,
+  Empty,
+} from "antd";
+import {
+  PlusOutlined,
+  BookOutlined,
+  TeamOutlined,
+} from "@ant-design/icons";
 import api from "../api/api";
+
+const { Title, Text } = Typography;
+const { TextArea } = Input;
 
 export default function InstructorDashboard() {
   const [courses, setCourses] = useState([]);
   const [enrollments, setEnrollments] = useState([]);
-  const [form, setForm] = useState({ title: "", description: "" });
   const [loading, setLoading] = useState(true);
+  const [form] = Form.useForm();
 
   useEffect(() => {
-    fetchAll();
+    loadDashboard();
   }, []);
 
-  const fetchAll = async () => {
+  const loadDashboard = async () => {
+    setLoading(true);
     try {
-      setLoading(true);
       const [courseRes, enrollRes] = await Promise.all([
         api.get("/courses/my"),
         api.get("/enrollments/instructor"),
       ]);
+
       setCourses(courseRes.data || []);
       setEnrollments(enrollRes.data || []);
     } catch (err) {
       console.error(err);
+      message.error("Failed to load dashboard");
     } finally {
       setLoading(false);
     }
   };
 
-  const createCourse = async (e) => {
-    e.preventDefault();
-    if (!form.title || !form.description) return;
-
-    await api.post("/courses", form);
-    setForm({ title: "", description: "" });
-    fetchAll();
+  const createCourse = async (values) => {
+    try {
+      await api.post("/courses", values);
+      message.success("Course created successfully");
+      form.resetFields();
+      loadDashboard();
+    } catch (err) {
+      console.error(err);
+      message.error("Failed to create course");
+    }
   };
 
+  /* ✅ FIXED FILTER (DTO BASED) */
   const getEnrollmentsByCourse = (courseId) =>
-    enrollments.filter((e) => e.course.id === courseId);
+    (enrollments || []).filter(
+      (e) => e.courseId === courseId
+    );
+
+  /* ✅ FIXED COLUMNS (DTO BASED) */
+  const enrollmentColumns = [
+    {
+      title: "Student Name",
+      dataIndex: "studentName",
+      key: "studentName",
+      render: (name) => <Text strong>{name}</Text>,
+    },
+    {
+      title: "Progress",
+      key: "progress",
+      render: (_, record) => (
+        <Progress
+          percent={record.progress || 0}
+          size="small"
+          status={record.progress === 100 ? "success" : "active"}
+        />
+      ),
+    },
+    {
+      title: "Status",
+      key: "status",
+      render: (_, record) => (
+        <Tag color={record.progress === 100 ? "success" : "warning"}>
+          {record.progress === 100 ? "Completed" : "In Progress"}
+        </Tag>
+      ),
+    },
+  ];
 
   return (
-    <div className="container py-4">
-
+    <div style={{ padding: 24 }}>
       {/* HEADER */}
-      <div className="mb-4">
-        <h3 className="fw-bold text-primary mb-0">
-          🎓 Instructor Dashboard Hub
-        </h3>
-        <small className="text-muted">
-          Manage courses & track student progress
-        </small>
-      </div>
+      <Title level={3} style={{ color: "#1677ff" }}>
+        🎓 Instructor Dashboard
+      </Title>
+      <Text type="secondary">
+        Manage courses & track student progress
+      </Text>
 
-      <div className="row g-4">
-
+      <Row gutter={24} style={{ marginTop: 24 }}>
         {/* CREATE COURSE */}
-        <div className="col-lg-4">
-          <div className="card border-0 shadow-sm rounded-4">
-            <div className="card-body p-4">
-              <h6 className="fw-bold mb-3 text-primary">
-                ➕ Create New Course
-              </h6>
+        <Col lg={8}>
+          <Card
+            title={
+              <>
+                <PlusOutlined /> Create New Course
+              </>
+            }
+          >
+            <Form
+              form={form}
+              layout="vertical"
+              onFinish={createCourse}
+            >
+              <Form.Item
+                name="title"
+                label="Course Title"
+                rules={[{ required: true, message: "Enter course title" }]}
+              >
+                <Input placeholder="Course Title" />
+              </Form.Item>
 
-              <form onSubmit={createCourse}>
-                <input
-                  className="form-control form-control-sm mb-3"
-                  placeholder="Course Title"
-                  value={form.title}
-                  onChange={(e) =>
-                    setForm({ ...form, title: e.target.value })
-                  }
-                />
+              <Form.Item
+                name="description"
+                label="Course Description"
+                rules={[{ required: true, message: "Enter description" }]}
+              >
+                <TextArea rows={3} placeholder="Course Description" />
+              </Form.Item>
 
-                <textarea
-                  className="form-control form-control-sm mb-3"
-                  placeholder="Course Description"
-                  rows="3"
-                  value={form.description}
-                  onChange={(e) =>
-                    setForm({ ...form, description: e.target.value })
-                  }
-                />
-
-                <button className="btn btn-primary btn-sm w-100">
-                  Create Course
-                </button>
-              </form>
-            </div>
-          </div>
-        </div>
+              <Button type="primary" htmlType="submit" block>
+                Create Course
+              </Button>
+            </Form>
+          </Card>
+        </Col>
 
         {/* COURSES LIST */}
-        <div className="col-lg-8">
-
-          {loading && (
-            <div className="text-center py-5">
-              <div className="spinner-border text-primary"></div>
-              <p className="mt-2 small text-muted">
-                Loading dashboard...
-              </p>
+        <Col lg={16}>
+          {loading ? (
+            <div style={{ textAlign: "center", padding: 60 }}>
+              <Spin size="large" />
             </div>
-          )}
-
-          {!loading && courses.length === 0 && (
-            <div className="alert alert-info small text-center">
-              No courses created yet
-            </div>
-          )}
-
-          {!loading &&
+          ) : courses.length === 0 ? (
+            <Empty description="No courses created yet" />
+          ) : (
             courses.map((course) => {
-              const courseEnrollments = getEnrollmentsByCourse(course.id);
+              const courseEnrollments =
+                getEnrollmentsByCourse(course.id);
 
               return (
-                <div
+                <Card
                   key={course.id}
-                  className="card mb-3 border-0 shadow-sm rounded-4"
+                  style={{ marginBottom: 16 }}
+                  title={
+                    <>
+                      <BookOutlined /> {course.title}
+                    </>
+                  }
+                  extra={
+                    <Link
+                      to={`/instructor/courses/${course.id}/lessons`}
+                    >
+                      <Button type="link">Manage</Button>
+                    </Link>
+                  }
                 >
-                  <div className="card-body p-4">
+                  <Text type="secondary">
+                    {course.description}
+                  </Text>
 
-                    {/* COURSE HEADER */}
-                    <div className="d-flex justify-content-between align-items-start mb-2">
-                      <div>
-                        <h6 className="fw-bold mb-1">
-                          {course.title}
-                        </h6>
-                        <p className="small text-muted mb-0">
-                          {course.description}
-                        </p>
-                      </div>
-
-                      <Link
-                        to={`/instructor/courses/${course.id}/lessons`}
-                        className="btn btn-outline-primary btn-sm rounded-pill"
-                      >
-                        Manage
-                      </Link>
-                    </div>
-
-                    <hr className="my-3" />
-
-                    {/* ENROLLMENTS */}
-                    <h6 className="small fw-semibold mb-2">
-                      👩‍🎓 Students ({courseEnrollments.length})
-                    </h6>
+                  <div style={{ marginTop: 16 }}>
+                    <Title level={5}>
+                      <TeamOutlined /> Students (
+                      {courseEnrollments.length})
+                    </Title>
 
                     {courseEnrollments.length === 0 ? (
-                      <p className="text-muted small">
+                      <Text type="secondary">
                         No students enrolled yet
-                      </p>
+                      </Text>
                     ) : (
-                      <div className="table-responsive">
-                        <table className="table table-sm align-middle mb-0">
-                          <thead className="table-light small">
-                            <tr>
-                              <th>Student</th>
-                              <th>Email</th>
-                              <th>Progress</th>
-                              <th>Status</th>
-                            </tr>
-                          </thead>
-                          <tbody className="small">
-                            {courseEnrollments.map((e) => (
-                              <tr key={e.id}>
-                                <td className="fw-semibold">
-                                  {e.student.name}
-                                </td>
-                                <td className="text-muted">
-                                  {e.student.email}
-                                </td>
-                                <td style={{ width: "30%" }}>
-                                  <div
-                                    className="progress"
-                                    style={{ height: "6px" }}
-                                  >
-                                    <div
-                                      className={`progress-bar ${
-                                        e.progress === 100
-                                          ? "bg-success"
-                                          : "bg-info"
-                                      }`}
-                                      style={{
-                                        width: `${e.progress}%`,
-                                      }}
-                                    />
-                                  </div>
-                                </td>
-                                <td>
-                                  <span
-                                    className={`badge rounded-pill ${
-                                      e.progress === 100
-                                        ? "bg-success-subtle text-success"
-                                        : "bg-warning-subtle text-warning"
-                                    }`}
-                                  >
-                                    {e.progress === 100
-                                      ? "Completed"
-                                      : "In Progress"}
-                                  </span>
-                                </td>
-                              </tr>
-                            ))}
-                          </tbody>
-                        </table>
-                      </div>
+                      <Table
+                        rowKey="id"
+                        columns={enrollmentColumns}
+                        dataSource={courseEnrollments}
+                        pagination={false}
+                        size="small"
+                      />
                     )}
                   </div>
-                </div>
+                </Card>
               );
-            })}
-        </div>
-      </div>
+            })
+          )}
+        </Col>
+      </Row>
     </div>
   );
 }

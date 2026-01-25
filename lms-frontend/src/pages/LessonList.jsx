@@ -1,9 +1,32 @@
 import { useEffect, useState } from "react";
-import { useParams, Link } from "react-router-dom";
+import { useParams, useNavigate } from "react-router-dom";
+import {
+  Card,
+  Badge,
+  Button,
+  Spin,
+  Typography,
+  Space,
+  Tag,
+  Row,
+  Col,
+  message,
+} from "antd";
+import {
+  PlayCircleOutlined,
+  CheckCircleOutlined,
+  LockOutlined,
+  BarChartOutlined,
+  FileTextOutlined,
+} from "@ant-design/icons";
 import api from "../api/api";
+
+const { Title, Text } = Typography;
 
 export default function LessonList() {
   const { courseId } = useParams();
+  const navigate = useNavigate();
+
   const [lessons, setLessons] = useState([]);
   const [progress, setProgress] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -16,101 +39,154 @@ export default function LessonList() {
     try {
       const lessonRes = await api.get(`/lessons/course/${courseId}`);
       const progressRes = await api.get(`/lessons/progress/${courseId}`);
+
       setLessons(lessonRes.data || []);
       setProgress(progressRes.data || []);
-    } catch {
-      alert("Unable to load lessons");
+    } catch (err) {
+      message.error("Unable to load lessons");
     } finally {
       setLoading(false);
     }
   };
 
-  const isCompleted = (lessonId) =>
-    progress.some(p => p.lesson.id === lessonId && p.completed);
+  /* ================= SAFE HELPERS ================= */
+
+  const getProgress = (lessonId) =>
+    progress.find(
+      (p) =>
+        p.lesson?.id === lessonId ||
+        p.lessonId === lessonId ||
+        p.lesson === lessonId
+    );
+
+  const isCompleted = (lessonId) => {
+    const p = getProgress(lessonId);
+    return p?.completed === true;
+  };
+
+  // ✅ FIXED: detects quiz attempt safely
+  const hasQuizAttempt = (lessonId) => {
+    const p = getProgress(lessonId);
+    return p?.score !== null && p?.score !== undefined;
+  };
+
+  const getScore = (lessonId) => {
+    const p = getProgress(lessonId);
+    return p?.score ?? 0;
+  };
+
+  /* ================= UI ================= */
 
   if (loading) {
     return (
-      <div className="text-center py-5">
-        <div className="spinner-border text-primary"></div>
-        <p className="mt-2">Loading lessons...</p>
+      <div style={{ textAlign: "center", padding: 60 }}>
+        <Spin size="large" />
+        <p style={{ marginTop: 16 }}>Loading lessons...</p>
       </div>
     );
   }
 
   return (
-    <div className="container py-4">
-
+    <div style={{ padding: 24, maxWidth: 1000, margin: "0 auto" }}>
       {/* HEADER */}
-      <div className="d-flex justify-content-between align-items-center mb-4">
-        <h3 className="fw-bold mb-0">
-          <i className="bi bi-journal-bookmark-fill text-primary me-2"></i>
-          Course Lessons
-        </h3>
-        <span className="badge bg-secondary">
-          {lessons.length} Lessons
-        </span>
-      </div>
+      <Row justify="space-between" align="middle" style={{ marginBottom: 24 }}>
+        <Title level={3} style={{ margin: 0 }}>
+          <FileTextOutlined style={{ color: "#1677ff" }} /> Course Lessons
+        </Title>
+
+        <Badge count={lessons.length} showZero>
+          <Tag color="blue">Lessons</Tag>
+        </Badge>
+      </Row>
 
       {lessons.length === 0 ? (
-        <div className="alert alert-info text-center">
-          No lessons available for this course.
-        </div>
+        <Card>
+          <Text type="secondary">No lessons available for this course.</Text>
+        </Card>
       ) : (
-        lessons.map((l, index) => (
-          <div
-            key={l.id}
-            className="card mb-3 border-0 shadow-sm lesson-card"
-          >
-            <div className="card-body d-flex flex-column flex-md-row justify-content-between align-items-md-center">
+        <Space direction="vertical" size="middle" style={{ width: "100%" }}>
+          {lessons.map((l, index) => {
+            const completed = isCompleted(l.id);
+            const attempted = hasQuizAttempt(l.id);
+            const score = getScore(l.id);
 
-              {/* LEFT */}
-              <div className="mb-3 mb-md-0">
-                <div className="d-flex align-items-center mb-1">
-                  <span className="badge bg-light text-dark me-2">
-                    Lesson {index + 1}
-                  </span>
-                  {isCompleted(l.id) ? (
-                    <span className="badge bg-success">
-                      <i className="bi bi-check-circle me-1"></i>
-                      Completed
-                    </span>
-                  ) : (
-                    <span className="badge bg-warning text-dark">
-                      <i className="bi bi-clock me-1"></i>
-                      Pending
-                    </span>
-                  )}
-                </div>
+            return (
+              <Card key={l.id} bordered={false} hoverable>
+                <Row gutter={[16, 16]} align="middle">
+                  {/* LEFT INFO */}
+                  <Col xs={24} md={16}>
+                    <Space direction="vertical" size={4}>
+                      <Space>
+                        <Tag>Lesson {index + 1}</Tag>
 
-                <h5 className="fw-bold mb-0">{l.title}</h5>
-              </div>
+                        {completed ? (
+                          <Tag color="green" icon={<CheckCircleOutlined />}>
+                            Video Completed
+                          </Tag>
+                        ) : (
+                          <Tag color="orange" icon={<LockOutlined />}>
+                            Watch video to unlock quiz
+                          </Tag>
+                        )}
+                      </Space>
 
-              {/* RIGHT */}
-              <div className="d-flex gap-2">
-                <Link
-                  to={`/lessons/${l.id}`}
-                  className="btn btn-outline-primary btn-sm rounded-pill"
-                >
-                  <i className="bi bi-play-circle me-1"></i>
-                  Watch
-                </Link>
+                      <Title level={5} style={{ margin: 0 }}>
+                        {l.title}
+                      </Title>
 
-                <Link
-                  to={`/student/lessons/${l.id}/quiz`}
-                  className={`btn btn-sm rounded-pill ${
-                    isCompleted(l.id)
-                      ? "btn-success"
-                      : "btn-outline-success"
-                  }`}
-                >
-                  <i className="bi bi-ui-checks me-1"></i>
-                  Quiz
-                </Link>
-              </div>
+                      {attempted && (
+                        <Text type="secondary">
+                          Quiz Score: <strong>{score}%</strong>
+                        </Text>
+                      )}
+                    </Space>
+                  </Col>
 
-            </div>
-          </div>
-        ))
+                  {/* RIGHT ACTIONS */}
+                  <Col xs={24} md={8}>
+                    <Space wrap>
+                      <Button
+                        icon={<PlayCircleOutlined />}
+                        onClick={() => navigate(`/lessons/${l.id}`)}
+                      >
+                        Watch
+                      </Button>
+
+                      {completed ? (
+                        <Button
+                          type="primary"
+                          icon={<CheckCircleOutlined />}
+                          onClick={() =>
+                            navigate(`/student/lessons/${l.id}/quiz`)
+                          }
+                        >
+                          Take Quiz
+                        </Button>
+                      ) : (
+                        <Button icon={<LockOutlined />} disabled>
+                          Quiz Locked
+                        </Button>
+                      )}
+
+                      {/* VIEW SCORE BUTTON FIXED */}
+                      {attempted && (
+                        <Button
+                          type="dashed"
+                          icon={<BarChartOutlined />}
+                          onClick={() =>
+                            navigate(`/student/lessons/${l.id}/score`)
+                          }
+                        >
+                          View Score
+                        </Button>
+                      )}
+                    </Space>
+                  </Col>
+                </Row>
+              </Card>
+            );
+          })}
+        </Space>
       )}
     </div>
   );

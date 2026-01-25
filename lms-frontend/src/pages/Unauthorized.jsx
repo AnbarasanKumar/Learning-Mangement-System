@@ -1,8 +1,21 @@
+import { Result, Button } from "antd";
+import { Link } from "react-router-dom";
+
 export default function Unauthorized() {
   return (
-    <div className="alert alert-danger text-center mt-5">
-      <h4>403 - Access Denied</h4>
-      <p>You do not have permission to access this page.</p>
+    <div style={{ minHeight: "70vh", display: "flex", alignItems: "center", justifyContent: "center" }}>
+      <Result
+        status="403"
+        title="403"
+        subTitle="Sorry, you are not authorized to access this page."
+        extra={
+          <Link to="/">
+            <Button type="primary">
+              Go Back Home
+            </Button>
+          </Link>
+        }
+      />
     </div>
   );
 }

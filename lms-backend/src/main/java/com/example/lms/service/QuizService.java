@@ -32,10 +32,16 @@ public class QuizService {
     }
 
     public QuizAttempt submitQuiz(User student, Quiz quiz, int score) {
+
+        if (attemptRepository.existsByStudentAndQuiz(student, quiz)) {
+            throw new RuntimeException("Quiz already attempted");
+        }
+
         QuizAttempt attempt = new QuizAttempt();
         attempt.setStudent(student);
         attempt.setQuiz(quiz);
         attempt.setScore(score);
+
         return attemptRepository.save(attempt);
     }
 

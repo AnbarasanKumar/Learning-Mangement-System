@@ -1,17 +1,37 @@
 import { useState } from "react";
-import api from "../api/api";
 import { useNavigate } from "react-router-dom";
+import {
+  Layout,
+  Card,
+  Form,
+  Input,
+  Button,
+  Typography,
+  Select,
+  Space,
+  message,
+} from "antd";
+import {
+  UserOutlined,
+  LockOutlined,
+  LoginOutlined,
+  UserAddOutlined,
+} from "@ant-design/icons";
+import api from "../api/api";
+
+const { Title, Text } = Typography;
+const { Content } = Layout;
 
 export default function Auth() {
   const [isLogin, setIsLogin] = useState(true);
-  const [form, setForm] = useState({ role: "STUDENT" });
+  const [loading, setLoading] = useState(false);
   const navigate = useNavigate();
 
-  const submit = async (e) => {
-    e.preventDefault();
+  const submit = async (values) => {
+    setLoading(true);
     try {
       if (isLogin) {
-        const res = await api.post("/auth/login", form);
+        const res = await api.post("/auth/login", values);
         localStorage.setItem("token", res.data.token);
         localStorage.setItem("role", res.data.role);
 
@@ -21,141 +41,143 @@ export default function Auth() {
 
         window.location.reload();
       } else {
-        await api.post("/auth/register", form);
-        alert(
-          "Your student account is ready! Log in to access your dashboard."
+        await api.post("/auth/register", {
+          ...values,
+          role: "STUDENT",
+        });
+        message.success(
+          "Your student account is ready! Please login."
         );
         setIsLogin(true);
       }
     } catch (err) {
-      alert("Auth failed: " + (err.response?.data || "Check your details"));
+      message.error(
+        err.response?.data || "Authentication failed"
+      );
+    } finally {
+      setLoading(false);
     }
   };
 
   return (
-    <div className="container-fluid vh-100 d-flex align-items-center justify-content-center bg-light">
-      <div
-        className="card shadow-lg border-0 rounded-4 w-100"
-        style={{ maxWidth: "600px" }}
+    <Layout
+      style={{
+        minHeight: "100vh",
+        background:
+          "linear-gradient(135deg, #1677ff 0%, #69c0ff 100%)",
+      }}
+    >
+      <Content
+        style={{
+          display: "flex",
+          justifyContent: "center",
+          alignItems: "center",
+          padding: 20,
+        }}
       >
-        <div className="row g-0">
+        <Card
+          style={{ width: 420, borderRadius: 16 }}
+          bordered={false}
+        >
+          <Space
+            direction="vertical"
+            size="middle"
+            style={{ width: "100%", textAlign: "center" }}
+          >
+            <Title level={3}>
+              {isLogin ? "Welcome Back 👋" : "Create Account 🚀"}
+            </Title>
 
-          {/* LEFT BRAND PANEL */}
-          <div className="col-md-5 bg-primary text-white d-none d-md-flex align-items-center justify-content-center p-3">
-            <div className="text-center">
-              <h4 className="fw-bold mb-2">
-                {isLogin ? "Welcome Back!" : "Join Us"}
-              </h4>
-              <p className="small text-white-50 mb-3">
-                {isLogin
-                  ? "Continue your learning journey"
-                  : "Start learning with us today"}
-              </p>
-              <button
-                className="btn btn-outline-light btn-sm rounded-pill px-3"
-                onClick={() => setIsLogin(!isLogin)}
-              >
-                {isLogin ? "Create Account" : "Sign In"}
-              </button>
-            </div>
-          </div>
+            <Text type="secondary">
+              {isLogin
+                ? "Sign in to continue learning"
+                : "Join us and start learning today"}
+            </Text>
 
-          {/* RIGHT FORM PANEL */}
-          <div className="col-md-7 bg-white p-3 p-md-4">
-            <div className="text-center mb-3">
-              <h4 className="fw-bold mb-1">
-                {isLogin ? "Sign In" : "Register"}
-              </h4>
-              <small className="text-muted">
-                Access your dashboard
-              </small>
-            </div>
-
-            <form onSubmit={submit}>
-
+            <Form
+              layout="vertical"
+              onFinish={submit}
+              requiredMark={false}
+            >
               {!isLogin && (
-                <>
-                  <div className="mb-2">
-                    <label className="form-label small fw-semibold">
-                      Full Name
-                    </label>
-                    <input
-                      className="form-control form-control-sm bg-light border-0"
-                      placeholder="John Doe"
-                      required
-                      onChange={(e) =>
-                        setForm({ ...form, name: e.target.value })
-                      }
-                    />
-                  </div>
-
-                  <div className="mb-2">
-                    <label className="form-label small fw-semibold">
-                      Role
-                    </label>
-                    <select
-                      className="form-select form-select-sm bg-light border-0"
-                      value={form.role}
-                      onChange={(e) =>
-                        setForm({ ...form, role: e.target.value })
-                      }
-                    >
-                      <option value="STUDENT">Student</option>
-                    </select>
-                  </div>
-                </>
+                <Form.Item
+                  label="Full Name"
+                  name="name"
+                  rules={[
+                    { required: true, message: "Enter your name" },
+                  ]}
+                >
+                  <Input
+                    prefix={<UserOutlined />}
+                    placeholder="John Doe"
+                  />
+                </Form.Item>
               )}
 
-              <div className="mb-2">
-                <label className="form-label small fw-semibold">
-                  Email
-                </label>
-                <input
-                  type="email"
-                  className="form-control form-control-sm bg-light border-0"
-                  placeholder="email@example.com"
-                  required
-                  onChange={(e) =>
-                    setForm({ ...form, email: e.target.value })
-                  }
-                />
-              </div>
-
-              <div className="mb-3">
-                <label className="form-label small fw-semibold">
-                  Password
-                </label>
-                <input
-                  type="password"
-                  className="form-control form-control-sm bg-light border-0"
-                  placeholder="••••••••"
-                  required
-                  onChange={(e) =>
-                    setForm({ ...form, password: e.target.value })
-                  }
-                />
-              </div>
-
-              <button className="btn btn-primary w-100 py-2 fw-semibold rounded shadow-sm">
-                {isLogin ? "LOGIN" : "SIGN UP"}
-              </button>
-            </form>
-
-            {/* TOGGLE LINK (MOBILE + DESKTOP) */}
-            <div className="text-center mt-3">
-              <button
-                className="btn btn-link btn-sm text-decoration-none"
-                onClick={() => setIsLogin(!isLogin)}
+              <Form.Item
+                label="Email"
+                name="email"
+                rules={[
+                  { required: true, message: "Enter email" },
+                  { type: "email", message: "Invalid email" },
+                ]}
               >
-                {isLogin
-                  ? "Need an account?"
-                  : "Already have an account?"}
-              </button>
-            </div>
-          </div>
+                <Input
+                  prefix={<UserOutlined />}
+                  placeholder="email@example.com"
+                />
+              </Form.Item>
 
-        </div>
-      </div>
-    </div>
+              <Form.Item
+                label="Password"
+                name="password"
+                rules={[
+                  { required: true, message: "Enter password" },
+                ]}
+              >
+                <Input.Password
+                  prefix={<LockOutlined />}
+                  placeholder="••••••••"
+                />
+              </Form.Item>
+
+              {!isLogin && (
+                <Form.Item label="Role">
+                  <Select value="STUDENT" disabled>
+                    <Select.Option value="STUDENT">
+                      Student
+                    </Select.Option>
+                  </Select>
+                </Form.Item>
+              )}
+
+              <Form.Item>
+                <Button
+                  type="primary"
+                  htmlType="submit"
+                  block
+                  size="large"
+                  loading={loading}
+                  icon={
+                    isLogin ? <LoginOutlined /> : <UserAddOutlined />
+                  }
+                >
+                  {isLogin ? "Login" : "Register"}
+                </Button>
+              </Form.Item>
+            </Form>
+
+            <Button
+              type="link"
+              onClick={() => setIsLogin(!isLogin)}
+            >
+              {isLogin
+                ? "Need an account? Register"
+                : "Already have an account? Login"}
+            </Button>
+          </Space>
+        </Card>
+      </Content>
+    </Layout>
   );
 }

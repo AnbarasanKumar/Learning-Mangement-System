@@ -1,63 +1,77 @@
 package com.example.lms.service;
 
-import org.springframework.stereotype.Service;
-
-import com.example.lms.repository.*;
+import com.example.lms.dto.LessonDTO;
+import com.example.lms.dto.LessonProgressDTO;
 import com.example.lms.entity.*;
+import com.example.lms.repository.*;
+import lombok.RequiredArgsConstructor;
+import org.modelmapper.ModelMapper;
+import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-
-import lombok.RequiredArgsConstructor;
-
 import java.util.List;
+import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
 public class LessonService {
 
-    private final LessonRepository repository;
+    private final LessonRepository lessonRepo;
     private final LessonProgressRepository progressRepo;
     private final EnrollmentRepository enrollmentRepo;
+    private final ModelMapper mapper;
 
-    public List<Lesson> getByCourse(Long courseId) {
-        return repository.findByCourseId(courseId);
+    /* ===================== MAPPERS ===================== */
+    private LessonDTO toDto(Lesson lesson) {
+        LessonDTO dto = mapper.map(lesson, LessonDTO.class);
+        dto.setCourseId(lesson.getCourse().getId());
+        return dto;
     }
 
-    public Lesson save(Lesson lesson) {
+    /* ===================== SERVICES ===================== */
 
-        Integer maxOrder = repository
-                .findMaxLessonOrderByCourseId(lesson.getCourse().getId());
+    public List<LessonDTO> getByCourse(Long courseId) {
+        return lessonRepo.findByCourseId(courseId)
+                .stream()
+                .map(this::toDto)
+                .collect(Collectors.toList());
+    }
+
+    public LessonDTO getById(Long id) {
+        return toDto(
+                lessonRepo.findById(id)
+                        .orElseThrow(() -> new RuntimeException("Lesson not found"))
+        );
+    }
+
+    public LessonDTO save(Lesson lesson) {
+        Integer maxOrder =
+                lessonRepo.findMaxLessonOrderByCourseId(lesson.getCourse().getId());
 
         lesson.setLessonOrder(maxOrder == null ? 1 : maxOrder + 1);
-
-        return repository.save(lesson);
+        return toDto(lessonRepo.save(lesson));
     }
 
-
-    public Lesson update(Long id, Lesson lesson) {
-        Lesson existing = repository.findById(id)
+    public LessonDTO update(Long id, Lesson lesson) {
+        Lesson existing = lessonRepo.findById(id)
                 .orElseThrow(() -> new RuntimeException("Lesson not found"));
 
         existing.setTitle(lesson.getTitle());
         existing.setContent(lesson.getContent());
         existing.setVideoUrl(lesson.getVideoUrl());
 
-        return repository.save(existing);
+        return toDto(lessonRepo.save(existing));
     }
 
     public void delete(Long id) {
-        repository.deleteById(id);
+        lessonRepo.deleteById(id);
     }
 
-    public Lesson getById(Long id) {
-        return repository.findById(id)
-                .orElseThrow(() -> new RuntimeException("Lesson not found"));
-    }
-    
+    /* ===================== PROGRESS ===================== */
+
     @Transactional
     public void markLessonCompleted(Lesson lesson, User student) {
 
-        // 1️⃣ Save lesson progress
         LessonProgress progress = progressRepo
                 .findByStudentAndLesson(student, lesson)
                 .orElse(new LessonProgress());
@@ -65,20 +79,15 @@ public class LessonService {
         progress.setStudent(student);
         progress.setLesson(lesson);
         progress.setCompleted(true);
-
         progressRepo.save(progress);
 
-        // 2️⃣ Calculate progress %
-        long totalLessons = repository.countByCourse_Id(lesson.getCourse().getId());
-        long completedLessons = progressRepo
+        long total = lessonRepo.countByCourse_Id(lesson.getCourse().getId());
+        long completed = progressRepo
                 .countByStudentAndLesson_Course_IdAndCompletedTrue(
-                        student,
-                        lesson.getCourse().getId()
-                );
+                        student, lesson.getCourse().getId());
 
-        int percent = (int) ((completedLessons * 100) / totalLessons);
+        int percent = (int) ((completed * 100) / total);
 
-        // 3️⃣ Update enrollment
         Enrollment enrollment = enrollmentRepo
                 .findByStudentAndCourse_Id(student, lesson.getCourse().getId())
                 .orElseThrow();
@@ -86,5 +95,16 @@ public class LessonService {
         enrollment.setProgress(percent);
         enrollmentRepo.save(enrollment);
     }
-    
+
+    public List<LessonProgressDTO> getProgress(User student, Long courseId) {
+        return progressRepo.findByStudentAndLesson_Course_Id(student, courseId)
+                .stream()
+                .map(p -> {
+                    LessonProgressDTO dto = new LessonProgressDTO();
+                    dto.setLessonId(p.getLesson().getId());
+                    dto.setCompleted(p.isCompleted());
+                    return dto;
+                })
+                .collect(Collectors.toList());
+    }
 }
